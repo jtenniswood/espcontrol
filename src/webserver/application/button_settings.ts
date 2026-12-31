@@ -1,3 +1,7 @@
+import type { PreviewClipboardFeature } from "./preview_clipboard";
+import { energyPickerEntry } from "./energy_picker";
+import type { EntityCatalogClient } from "./entity_catalog";
+import type { EnergyDraft } from "../model/energy_discovery";
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { addPowerColourControls } from "./power_colours";
 import { powerConfigSizeError } from "../model/power_card";
@@ -70,6 +74,8 @@ export function createButtonSettingsFeature(
     preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render" | "renderDraft">,
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
+    catalog?: EntityCatalogClient,
+    addCards?: PreviewClipboardFeature["addCards"],
 ): ButtonSettingsFeature {
     const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
@@ -623,7 +629,7 @@ export function createButtonSettingsFeature(
             });
             draft.autoSelectedButton = null;
         }
-        function selectCardType(this: any, newType?: any) {
+        function selectCardType(this: any, newType?: any, preset?: EnergyDraft) {
             if (!isNewDraft)
                 return;
             var pickerType: any = newType;
@@ -645,6 +651,7 @@ export function createButtonSettingsFeature(
             var td: any = cardRegistry.definitions[newType];
             if (td && td.onSelect && !keepMediaEntity)
                 td.onSelect(b);
+            if (preset) Object.assign(b, preset);
             if (pickerType === "media_control") {
                 b.sensor = "cover_art";
                 b.label = "Cover Art";
@@ -797,6 +804,30 @@ export function createButtonSettingsFeature(
                 if (settingsModal)
                     settingsModal.classList.add("sp-card-chooser-open");
                 title.textContent = "Choose a card";
+                if (catalog && ["power", "sensor"].every(key => typeOpts.some((opt: CardPickerOption) => opt.key === key && !opt.disabled))) {
+                    panel.appendChild(energyPickerEntry(panel, title, catalog, () => {
+                        renderButtonSettings();
+                        container.querySelector(".sp-energy-action")?.focus();
+                    }, preset => {
+                        if (panel.isConnected && state.settingsDraft && state.settingsDraft.key === draftKey && !state.settingsDraft.typeSelected)
+                            selectCardType(preset.type, preset);
+                    }, async presets => {
+                        const draft = state.settingsDraft;
+                        const pos = draft?.pos ?? -1;
+                        if (!panel.isConnected || draft?.key !== draftKey || draft?.typeSelected ||
+                            !addCards || state.editingSubpage !== location.homeSlot || pos < 0 || ctx().grid[pos] !== 0)
+                            throw new Error("The selected space has changed. Select an empty space and try again.");
+                        const cards = presets.map(preset => {
+                            const card = Object.assign(emptyButtonConfig(), preset, { icon: "Auto", icon_on: "Auto" });
+                            normalizeButtonConfig(card);
+                            return card;
+                        });
+                        const result = await addCards(cards, pos, c.isSub);
+                        if (!result.ok) throw new Error(result.error || "Could not add the selected cards.");
+                        if (state.settingsDraft?.key === draftKey) closeSettings();
+                        showBanner(cards.length === 1 ? "Energy card added." : cards.length + " energy cards added.", "success");
+                    }, c.grid.slice(0,c.maxSlots).filter((id: number) => id === 0).length));
+                }
                 panel.appendChild(renderCardTypeList(typeOpts));
                 container.appendChild(panel);
                 return;

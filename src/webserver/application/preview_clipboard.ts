@@ -5,6 +5,7 @@ import type { ClockBarFeature } from "./clock_bar_state";
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import { sizeFromToken } from "../model/grid";
+import type { CardConfig } from "../contracts/types";
 import { createClipboardEntry } from "../features/clipboard";
 import type { ConfigPersistenceFeature } from "./config_post_api";
 import type { PreviewRenderFeature } from "./preview_render";
@@ -41,6 +42,7 @@ export interface PreviewClipboardDependencies {
     readonly emptyButtonConfig: () => any;
 }
 export interface PreviewClipboardFeature {
+    addCards(cards: CardConfig[], pos: number, subpage: boolean): Promise<{ok: boolean; error?: string}>;
     buildEntry(slot?: any): any;
     copySlot(slot?: any): void;
     copyButtons(slots?: any): void;
@@ -719,6 +721,7 @@ export function createPreviewClipboardFeature(
         });
     }
     return {
+        addCards: (cards, pos, subpage) => performClipboardPaste(cards.map(card => createClipboardEntry(card, 1)), pos, subpage),
         buildEntry: buildClipboardEntry,
         copySlot,
         copyButtons,
