@@ -820,7 +820,7 @@ def test_weather_card_visual_matches_preview() -> None:
     weather_driver = BUTTON_GRID_WEATHER_DRIVER.read_text(encoding="utf-8")
     weather_visuals = cards + weather_driver
     styles = (ROOT / "src" / "webserver" / "application" / "styles.ts").read_text(encoding="utf-8")
-    subpages = (ROOT / "components" / "espcontrol" / "button_grid_subpages.h").read_text(encoding="utf-8")
+    subpages = (ROOT / "components" / "espcontrol" / "button_grid_config_parser.h").read_text(encoding="utf-8")
     weather_forecast = BUTTON_GRID_WEATHER_FORECAST.read_text(encoding="utf-8")
     controls = (ROOT / "src" / "webserver" / "application" / "controls_fields.ts").read_text(encoding="utf-8")
     assert "sp-type-badge" not in styles + controls, "web previews should omit card-type badges"
@@ -893,8 +893,11 @@ def test_weather_card_visual_matches_preview() -> None:
     assert "return sentence_cap_text(trim_display_unit(state));" in weather_forecast, (
         "current weather device cards should retain provider-specific condition text in their labels"
     )
-    assert 'if (b.type == "weather" && b.precision != "wind" && b.precision != "rainfall" && !weather_metric_mode(b.precision) && !card_runtime_weather_forecast_precision(b.precision))' in subpages, (
+    assert 'if (kind == "weather") {\n    normalize_saved_config_weather_fields(p, false);' in subpages, (
         "subpage weather cards must normalize invalid weather modes like main grid cards"
+    )
+    assert 'if (p.precision != "wind" && p.precision != "rainfall" && !weather_metric_mode(p.precision) && !card_runtime_weather_forecast_precision(p.precision)) p.precision.clear();' in subpages, (
+        "weather normalization must clear invalid weather modes"
     )
     for alias, state in (
         ("blizzard", "snowy-heavy"),
