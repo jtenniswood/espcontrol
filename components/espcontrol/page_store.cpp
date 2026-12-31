@@ -20,10 +20,11 @@ using namespace espcontrol::configuration;
 struct SourceValue {
   const uint8_t *data{nullptr};
   size_t size{0};
-  std::string text() const {
-    return data == nullptr ? std::string{} :
-      std::string(reinterpret_cast<const char *>(data), size);
+  std::string_view view() const {
+    return data == nullptr ? std::string_view{} :
+      std::string_view(reinterpret_cast<const char *>(data), size);
   }
+  std::string text() const { return std::string(view()); }
 };
 
 bool overlaps(const void *a, size_t a_size, const void *b, size_t b_size) {
@@ -33,7 +34,7 @@ bool overlaps(const void *a, size_t a_size, const void *b, size_t b_size) {
   return left <= right ? right - left < a_size : left - right < b_size;
 }
 
-std::string subpage_order(const std::string &value) {
+std::string_view subpage_order(std::string_view value) {
   const size_t start = !value.empty() && value.front() == '~' ? 1 : 0;
   return value.substr(start, value.find('|', start) - start);
 }
@@ -97,15 +98,10 @@ class PageStoreBuilder {
     size_t page_count = 1;
     size_t card_count = root_count;
     for (size_t i = 0; i < root_count; ++i) {
-      const auto &subpage = subpages[i];
-      if (subpage.data == nullptr) {
-        if (buttons[i].data == nullptr || parse_cfg(buttons[i].text()).type != "subpage") continue;
-      } else {
-        // Both encodings split before decoding fields. Each literal pipe
-        // starts a child, including empty rows and a final trailing row.
-        card_count += std::count(subpage.data, subpage.data + subpage.size, uint8_t{'|'});
-      }
+      // An explicit page is retained even when its owner is no longer a folder.
+      if (!subpages[i].data && parse_cfg(buttons[i].text()).type != "subpage") continue;
       ++page_count;
+      card_count += subpage_button_count(subpages[i].view());
     }
     if (card_count >= NO_CARD) return PageStoreStatus::INVALID_DOCUMENT;
 
@@ -126,7 +122,7 @@ class PageStoreBuilder {
     store_.memory_.source_bytes = size;
     pages[0].card_count = root_count;
     pages[0].navigable = true;
-    pages[0].order = intern(order.text());
+    pages[0].order = intern(order.view());
     set_runtime_cards(pages[0], limits, true);
 
     PageId next_page = 1;
@@ -141,17 +137,12 @@ class PageStoreBuilder {
       page.first_card = next_card;
       page.navigable = parsed.type == "subpage" && i < limits.slot_count;
       if (page.navigable) cards[i].target = next_page;
-      const std::string raw = subpages[i].text();
+      const auto raw = subpages[i].view();
       page.order = intern(subpage_order(raw));
-      const auto children = parse_subpage_config(raw);
-      if (children.size() > card_count - next_card) return PageStoreStatus::INVALID_DOCUMENT;
-      page.card_count = children.size();
+      visit_subpage_buttons(raw, [&](const ParsedCfg &child) {
+        set_card(cards[next_card++], child, ++page.card_count);
+      });
       set_runtime_cards(page, limits);
-      for (size_t child = 0; child < children.size(); ++child) {
-        // This is precisely the existing subpage-to-grid interpretation,
-        // including generated card normalization and compact field decoding.
-        set_card(cards[next_card++], parsed_cfg_from_subpage_btn(children[child]), child + 1);
-      }
       ++next_page;
     }
     if (next_card != card_count) return PageStoreStatus::INVALID_DOCUMENT;
@@ -220,11 +211,7 @@ class PageStoreBuilder {
     ParsedCfg saved{std::string(fields[0]),std::string(fields[1]),std::string(fields[2]),
       std::string(fields[3]),std::string(fields[4]),std::string(fields[5]),
       std::string(fields[6]),std::string(fields[7]),std::string(fields[8])};
-    if(child) {
-      SubpageBtn button{saved.entity,saved.label,saved.icon,saved.icon_on,saved.sensor,
-        saved.unit,saved.type,saved.precision,saved.options};
-      *parsed=parsed_cfg_from_subpage_btn(normalize_subpage_btn(std::move(button)));
-    } else *parsed=normalize_parsed_cfg(std::move(saved));
+    *parsed=normalize_parsed_cfg(std::move(saved));
     return true;
   }
 
@@ -313,14 +300,16 @@ class PageStoreBuilder {
     store_.memory_.record_bytes=page_count*sizeof(PageDefinition)+card_count*sizeof(CardDefinition);
     store_.memory_.source_bytes=size;
     pages[0].card_count=root_count;
-    pages[0].navigable=true;pages[0].order=intern(std::string(reader.string(root.third)));
+    pages[0].navigable=true;pages[0].order=intern(reader.string(root.third));
     set_runtime_cards(pages[0],limits,true);
     for(size_t slot=0;slot<root_count;++slot) {
-      ParsedCfg parsed=parse_cfg("");
+      ParsedCfg parsed;
       if(state.roots[slot]) {
         reader.record(Kind::CARD,state.roots[slot],&row);
         if(!normalize_v2(reader,row,false,false,state,&parsed) ||
            (row.flags==PANEL_CONFIG_V2_ABSENT_IMPORT && !state.pages[slot]))return PageStoreStatus::INVALID_DOCUMENT;
+      } else {
+        parsed=parse_cfg("");
       }
       set_card(cards[slot],parsed,slot+1);
     }
@@ -331,7 +320,7 @@ class PageStoreBuilder {
       const auto &position=page_positions[index];Row page;
       reader.record(Kind::PAGE,position.page,&page);
       auto &target=pages[index];target.parent=page.first;target.owner=page.second;
-      target.first_card=next_card;target.order=intern(std::string(reader.string(page.third)));
+      target.first_card=next_card;target.order=intern(reader.string(page.third));
       const auto children=range(position.page);target.card_count=children.second-children.first;
       for(auto *child=children.first;child!=children.second;++child) {
         ParsedCfg parsed;reader.record(Kind::CARD,child->card,&row);
@@ -392,7 +381,7 @@ class PageStoreBuilder {
     return result;
   }
 
-  StringId intern(const std::string &value) {
+  StringId intern(std::string_view value) {
     if (value.empty() || failed_) return EMPTY_STRING;
     for (size_t cursor = store_.strings_begin_; cursor < offset_;) {
       uint32_t length;

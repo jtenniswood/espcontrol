@@ -994,6 +994,89 @@ void shared_observers_see_borrowed_previous_values() {
   observers.remove(second);
 }
 
+void channel_lookup_grows_only_when_the_next_entry_needs_it() {
+  Fixture fixture;
+  Arena arena;
+  Subscriptions transport;
+  Source source;
+  for (size_t i = 0; i < 20; ++i)
+    source.items.push_back({0, "sensor.shared", std::to_string(i)});
+  source.items.push_back(source.items.front());
+  PageEntityStateRuntime state(source, arena, transport, {21, 21, 128});
+
+  // Twenty distinct channels and a repeated declaration fit in 32 buckets.
+  // Limit only the temporary build lookup, after allocating the staged arena.
+  size_t requested = 0;
+  arena.reject = [&](size_t bytes) {
+    if (!state.memory().staged_arena_bytes) return false;
+    requested = bytes;
+    return bytes > 32 * sizeof(uint32_t);
+  };
+  assert(state.prepare(fixture.store));
+  assert(requested == 32 * sizeof(uint32_t));
+  state.activate_prepared(17);
+  assert(state.dependency_count({17, 0}) == 20);
+
+  source.items.push_back({0, "sensor.shared", "20"});
+  assert(!state.prepare(fixture.store));
+  assert(requested == 64 * sizeof(uint32_t));
+  assert(arena.live.size() == 1 && state.dependency({17, 0}, 19).attribute == "19");
+  arena.reject = {};
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(18);
+  assert(state.dependency({18, 0}, 20).attribute == "20");
+}
+
+void link_index_is_deferred_until_card_order_or_width_requires_it() {
+  Fixture fixture;
+  Arena arena;
+  Subscriptions transport;
+  Source source;
+  for (CardId card = 0; card < 3; ++card) {
+    for (size_t i = 0; i < 32; ++i)
+      source.items.push_back({card, "sensor.shared", std::to_string(i)});
+    source.items.push_back({card, "sensor.shared", "0"});
+  }
+  PageEntityStateRuntime state(source, arena, transport, {97, 33, 256});
+  // A 96-link index would need 256 buckets. Short ordered rows should
+  // prepare without it, even when all cards share the same attributes.
+  arena.reject = [](size_t bytes) { return bytes == 256 * sizeof(uint32_t); };
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(17);
+  assert(state.memory().active_dependencies == 96 && transport.entries.size() == 32);
+
+  // The very first out-of-order declaration is itself a duplicate. Failure
+  // to index the existing prefix must leave the active graph intact.
+  source.items.push_back({0, "sensor.shared", "31"});
+  assert(!state.prepare(fixture.store));
+  assert(arena.live.size() == 1 && state.dependency_count({17, 0}) == 32);
+  arena.reject = {};
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(18);
+  assert(state.memory().active_dependencies == 96);
+
+  source.items.pop_back();
+  source.items.push_back({2, "sensor.shared", "32"});
+  source.items.push_back({2, "sensor.shared", "0"});
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(19);
+  assert(state.dependency_count({19, 2}) == 33);
+  assert(state.dependency({19, 2}, 32).attribute == "32");
+  assert(state.memory().active_dependencies == 97 && state.memory().peak_arena_bytes == arena.peak_bytes);
+
+  // Channels 0 and 32 collide in a short row. Only exact repeats may disappear.
+  source.items.clear();
+  for (size_t i = 0; i < 32; ++i)
+    source.items.push_back({0, "sensor.shared", std::to_string(i)});
+  for (const auto *attribute : {"0", "32", "0", "32"})
+    source.items.push_back({1, "sensor.shared", attribute});
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(20);
+  assert(state.dependency_count({20, 1}) == 2);
+  assert(state.dependency({20, 1}, 0).attribute == "0");
+  assert(state.dependency({20, 1}, 1).attribute == "32");
+}
+
 void colliding_channel_names_keep_identity_and_card_ordinals() {
   Fixture fixture;
   Arena arena;
@@ -1262,6 +1345,8 @@ int main() {
   unique_dependency_graph_sizing_is_bounded();
   shared_exhaustion_survives_replacement();
   registration_scratch_is_fallible_counted_and_released_after_the_batch();
+  channel_lookup_grows_only_when_the_next_entry_needs_it();
+  link_index_is_deferred_until_card_order_or_width_requires_it();
   colliding_channel_names_keep_identity_and_card_ordinals();
   maximum_shared_state_replacement_is_atomic();
   coordinator_callbacks_use_allocation_free_revocable_batches();

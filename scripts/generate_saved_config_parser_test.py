@@ -60,6 +60,21 @@ def generate() -> str:
             for case_name, encoded in cases:
                 variable = base if case_name == "input" else f"{base}_{case_name}"
                 lines.append(f"  const auto {variable} = parse_cfg({cpp_string(encoded)});")
+                # Compare the two subpage encodings against the home parser.
+                # Missing icons in a child are stored as Auto.
+                fields = encoded[1:].split(",") if encoded.startswith("~") else encoded.split(";")
+                fields += [""] * (9 - len(fields))
+                if len(fields) == 9 and fixture["expected"]["type"] != "subpage":
+                    if not encoded.startswith("~"):
+                        fields = [quote(value, safe="") for value in fields]
+                    fields[2] = fields[2] or "Auto"
+                    fields[3] = fields[3] or "Auto"
+                    home = "~" + ",".join(fields)
+                    compact = "~B,1|" + ",".join([fields[6], *fields[:6], *fields[7:]])
+                    lines.append(f"  assert(subpage_btn_same_definition(parse_cfg({cpp_string(home)}), parse_subpage_config({cpp_string(compact)}).at(0)));")
+                    if not encoded.startswith("~") and not any(ch in encoded for ch in "|:"):
+                        child = "B,1|" + encoded.replace(";", ":")
+                        lines.append(f"  assert(subpage_btn_same_definition(parse_cfg({cpp_string(home)}), parse_subpage_config({cpp_string(child)}).at(0)));")
                 for field in FIELDS:
                     lines.append(
                         f"  assert({variable}.{field} == {cpp_string(fixture['expected'][field])});"
