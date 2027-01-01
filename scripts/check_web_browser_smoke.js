@@ -9067,6 +9067,19 @@ async function assertForecastOrderPreviews(browser) {
     const order = page.getByLabel("Forecast Order", { exact: true });
     if (!(await order.isVisible())) await page.getByRole("heading", { name: "Temperature", exact: true }).click();
     await order.selectOption("Low/High");
+    const layout = page.getByLabel("Forecast Layout", { exact: true });
+    assert.equal(await layout.inputValue(), "Sliding");
+    const layoutSaved = page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return request.method() === "POST" && url.pathname === "/select/Screen%3A%20Forecast%20Layout/set"
+        && url.searchParams.get("option") === "Grid";
+    });
+    await layout.selectOption("Grid");
+    await layoutSaved;
+    await page.evaluate(() => window.__seedEspState([
+      { id: "select-screen__forecast_layout", value: "Sliding", state: "Sliding" },
+    ]));
+    assert.equal(await layout.inputValue(), "Sliding");
     await page.getByRole("tab", { name: "Layout", exact: true }).click();
     assert.deepStrictEqual(await readRanges(), lowFirst, "Changing Forecast Order updates every preview immediately");
 

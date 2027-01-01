@@ -18,6 +18,7 @@ BACKUP_FIELDS = (
     ('settings', 'subpage_chevron', 'screen_subpage_chevron', 'switch', 'Screen: Subpage Chevron'),
     ('settings', 'temperature_unit', 'screen_temperature_unit', 'select', 'Screen: Temperature Unit'),
     ('settings', 'forecast_order', 'screen_forecast_order', 'select', 'Screen: Forecast Order'),
+    ('settings', 'forecast_layout', 'screen_forecast_layout', 'select', 'Screen: Forecast Layout'),
     ('settings', 'indoor_temp_entity', 'indoor_temp_entity', 'text', 'Indoor Temp Entity'),
     ('settings', 'outdoor_temp_entity', 'outdoor_temp_entity', 'text', 'Outdoor Temp Entity'),
     ('settings', 'screensaver_mode', 'screensaver_mode', 'text', 'Screensaver Mode'),

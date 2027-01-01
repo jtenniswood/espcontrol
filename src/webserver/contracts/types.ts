@@ -172,6 +172,7 @@ export interface PanelSettings {
   button_on_color: string;
   temperature_unit: string;
   forecast_order?: string;
+  forecast_layout?: string;
   clock_bar: boolean;
   clock_bar_time?: boolean;
   clock_bar_night_mode?: boolean;

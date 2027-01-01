@@ -32,6 +32,7 @@ import {
     normalizeScreensaverDimmedBrightness,
     normalizeTemperatureUnit,
     normalizeForecastOrder,
+    normalizeForecastLayout,
     normalizeTimeOfDay,
     normalizeThemeMode,
     normalizeThemeAutoMethod,
@@ -252,6 +253,11 @@ export function createAppStateEventHandlersFeature(
                 if (els.setForecastOrder)
                     els.setForecastOrder.value = state.forecastOrder;
                 renderPreview();
+            },
+            "select-screen__forecast_layout": function (this: any, val?: any, d?: any) {
+                state.forecastLayout = normalizeForecastLayout(d.value || val);
+                if (els.setForecastLayout)
+                    els.setForecastLayout.value = state.forecastLayout;
             },
             "number-screensaver_timeout": function (this: any, val?: any, d?: any) {
                 applyScreensaverTimeoutState(d);

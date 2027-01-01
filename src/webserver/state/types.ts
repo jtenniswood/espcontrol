@@ -139,6 +139,7 @@ export interface AppState {
   _clockBarTemperatureVisibilityReceived: boolean;
   temperatureUnit: string;
   forecastOrder: string;
+  forecastLayout: "Sliding" | "Grid";
   clockBarOn: boolean;
   _clockBarStateValues: Record<string, boolean>;
   clockBarTimeOn: boolean;
