@@ -12,6 +12,7 @@ export const CARD_SIZE_MAX_TALL = 9;
 export const CARD_SIZE_PORTRAIT_LARGE = 10;
 export const CARD_SIZE_LANDSCAPE_LARGE = 11;
 export const CARD_SIZE_ULTRA_WIDE = 12;
+export const CARD_SIZE_FOUR_WIDE = 13;
 
 export interface CardSizeDefinition {
   size: number;
@@ -42,6 +43,7 @@ export const CARD_SIZE_DEFINITIONS: readonly CardSizeDefinition[] = [
   { size: CARD_SIZE_PORTRAIT_LARGE, token: "p", rowSpan: 4, colSpan: 3, className: "sp-btn-portrait-large" },
   { size: CARD_SIZE_LANDSCAPE_LARGE, token: "l", rowSpan: 3, colSpan: 4, className: "sp-btn-landscape-large" },
   { size: CARD_SIZE_ULTRA_WIDE, token: "u", rowSpan: 1, colSpan: 5, className: "sp-btn-ultra-wide" },
+  { size: CARD_SIZE_FOUR_WIDE, token: "f", rowSpan: 1, colSpan: 4, className: "sp-btn-four-wide" },
 ];
 
 export interface ParsedGridOrder {

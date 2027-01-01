@@ -110,6 +110,11 @@ assert(
   "non-camera card size menus do not expose camera-only shapes"
 );
 assert.deepStrictEqual(
+  plain(hooks.cardSizeMenuOptions({ type: "sensor" })).filter((option) => [6, 12, 13].includes(option.size)).map((option) => option.size),
+  [6, 13, 12],
+  "the 7-inch sensor resize options include 4×1 between 3×1 and 5×1"
+);
+assert.deepStrictEqual(
   plain(hooks.normalizeGridOrderForLayoutChange("1l", 15, 5, 3)),
   { order: "1", persistedOrder: "1", sizes: {} },
   "rotating a 7-inch 4x3 card to the three-column layout persists its safe single-card size"

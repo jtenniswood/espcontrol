@@ -238,6 +238,14 @@ for (const profile of [{ slots: 6, columns: 2 }, layout, { slots: 15, columns: 3
   });
 }
 
+test("Copy Code preserves 4×1 cards and the 4×1 Back button", () => {
+  const subpage = model.structuredSubpageFromParsed(parsed("~Bf,,,,,1f|sensor,,Warning"));
+  const entry = { ...model.emptyCardConfig(), type: "subpage", size: model.CARD_SIZE_FOUR_WIDE, subpage };
+  const code = codes.createCardTransferCode({ device: "panel-a", firmware: "test" }, [entry]);
+  assert.deepEqual(comparable(codes.parseCardTransferCode(code).cards), comparable([entry]));
+  assert.deepEqual(comparable(subpage.order), ["Bf", "", "", "", "", "1f"]);
+});
+
 test("Copy Code round-trips a 5x1 sensor on a subpage", () => {
   const subpage = model.structuredSubpageFromParsed(parsed("~B,,,,,1u|sensor,sensor.warning,Warning"));
   const entry = { ...model.emptyCardConfig(), label: "Weather warnings", type: "subpage", size: 1, subpage };
