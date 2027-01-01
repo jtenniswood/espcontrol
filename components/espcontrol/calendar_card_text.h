@@ -1,4 +1,5 @@
 #pragma once
+#include "date_locales_generated.h"
 
 #include <cstdio>
 #include <cstring>
@@ -33,12 +34,12 @@ inline CalendarCardText format_calendar_card(PageCalendarState state, bool show_
         std::snprintf(result.value, sizeof(result.value), "%d:%02d", hour, state.minute);
       } else
         std::snprintf(result.value, sizeof(result.value), "%02d:%02d", state.hour, state.minute);
-      std::snprintf(result.label, sizeof(result.label), "%d %s", state.day,
+      std::snprintf(result.label, sizeof(result.label), "%d%s %s", state.day, date_locale().suffix,
                     caption(calendar_month_key(state.month)));
       result.static_label = nullptr;
     }
   } else if (state.date_valid && date) {
-    std::snprintf(result.value, sizeof(result.value), "%d", state.day);
+    std::snprintf(result.value, sizeof(result.value), "%d%s", state.day, date_locale().suffix);
     result.static_label = caption(calendar_month_key(state.month));
   }
   return result;

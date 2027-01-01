@@ -173,3 +173,32 @@ test("clock bar discovery distinguishes unsupported firmware from failed layout 
   for (const body of ["null", "[]", "not JSON"])
     await assert.rejects(() => loadEditableClockBarLayout(async () => new Response(body)));
 });
+
+test("date previews use panel-local days and compact translated month and weekday names", () => {
+  const { clockDateValues } = loadTypeScriptModule("src/webserver/model/date_locale.ts");
+  const { DATE_LOCALES } = loadTypeScriptModule("src/webserver/generated/date_locales.ts");
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Berlin", day: "numeric", month: "numeric", year: "numeric",
+  }).formatToParts(new Date("2027-05-03T22:01:00Z"));
+  assert.deepEqual(clockDateValues(parts, "de"), { day: "4.", month: "Mai", year: "2027", weekday: "Di" });
+  assert.deepEqual(clockDateValues(parts, "unknown"), { day: "4", month: "May", year: "2027", weekday: "Tue" });
+  assert.equal(clockDateValues([], "de"), undefined);
+  for (const code of Object.keys(DATE_LOCALES)) {
+    const date = clockDateValues(parts, code);
+    assert.equal(date.day, ["cs", "da", "de", "fi", "hu", "nb", "sk", "sl"].includes(code) ? "4." : "4", code);
+    assert.equal(DATE_LOCALES[code].months.length, 12, code);
+    assert.equal(DATE_LOCALES[code].weekdays.length, 7, code);
+    assert.ok(date.month && date.weekday, code);
+  }
+});
+
+test("German Time & Date card shows the period at panel midnight", () => {
+  const { createConfigDateTimeOptionsFeature } = loadTypeScriptModule("src/webserver/application/config_date_time_options.ts");
+  const options = createConfigDateTimeOptionsFeature({
+    state: { language: "de", timezone: "Europe/Berlin" },
+    now: () => new Date("2026-12-31T23:01:00Z"),
+    effectiveTimezoneOption: value => value, timezoneId: value => value,
+    monthNameForIndex: index => ["Januar"][index],
+  });
+  assert.deepEqual(options.dateTimeCardDateParts(), { day: "1.", month: "Januar" });
+});

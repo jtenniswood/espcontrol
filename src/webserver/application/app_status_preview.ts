@@ -1,3 +1,4 @@
+import { clockDateValues } from "../model/date_locale";
 import { editorPageOwner } from "../features/page_editor";
 import { CLOCK_BAR_CATALOG, DEFAULT_CLOCK_BAR_DATE_PARTS, isClockBarSensor, type ClockBarDatePart } from "../model/clock_bar";
 import { clockBarPreviewReading, parseClockBarPreview, placeClockBarItems, type ClockBarPreview } from "../model/clock_bar_layout";
@@ -113,7 +114,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         const tzId = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
         if (hasDateElement) {
             const dateParts = (timeZone: string) => new Intl.DateTimeFormat("en-US", {
-                timeZone, day: "numeric", month: "short", year: "numeric", weekday: "short",
+                timeZone, day: "numeric", month: "numeric", year: "numeric",
             }).formatToParts(now);
             try {
                 previewDateParts = dateParts(tzId);
@@ -125,7 +126,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         refitClockBar?.();
     }
     function previewDateText(parts: readonly ClockBarDatePart[] = DEFAULT_CLOCK_BAR_DATE_PARTS) {
-        const values = parts.map(type => previewDateParts.find(part => part.type === type)?.value);
+        const date = clockDateValues(previewDateParts, state.language);
+        const values = parts.map(type => date?.[type]);
         return values.every(Boolean) ? values.join(" ") : "--";
     }
     function updateTimeText(now: Date, tzId: string) {

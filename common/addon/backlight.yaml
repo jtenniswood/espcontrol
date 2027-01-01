@@ -1849,7 +1849,7 @@ script:
           const bool show_date = id(clock_screensaver_show_date).state && time.is_valid();
           if (show_date) {
             char date_buf[96];
-            snprintf(date_buf, sizeof(date_buf), "%d %s %d", time.day_of_month,
+            snprintf(date_buf, sizeof(date_buf), "%d%s %s %d", time.day_of_month, date_locale().suffix,
                      calendar_month_name(time.month), time.year);
             lv_label_set_display_text(id(clock_date_label), date_buf);
             espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_date_label), false);
