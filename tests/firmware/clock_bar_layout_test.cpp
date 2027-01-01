@@ -37,6 +37,12 @@ int main() {
   assert(format_date({1, 1, 2027}, {DatePart::Year, DatePart::Day}) == "2027 1");
   assert(format_date({18, 12, 2026}, {DatePart::Month}) == "Dec");
   assert(format_date({}, DEFAULT_DATE_PARTS) == "--");
+  assert(format_date({1, 1, 2027, 6}, {DatePart::Weekday}) == "Fri");
+  assert(format_date({1, 1, 2027, 6}, {DatePart::Weekday, DatePart::Day, DatePart::Month, DatePart::Year}) == "Fri 1 Jan 2027");
+  assert(format_date({2, 1, 2027, 7}, {DatePart::Day, DatePart::Weekday}) == "2 Sat");
+  assert(format_date({3, 1, 2027, 1}, {DatePart::Weekday}) == "Sun");
+  assert(format_date({1, 1, 2027}, {DatePart::Weekday}) == "--");
+  assert(date_part_from_name("weekday") == DatePart::Weekday);
   assert(date_part_from_name("day") == DatePart::Day && date_part_from_name("month") == DatePart::Month);
-  assert(date_part_from_name("year") == DatePart::Year && date_part_from_name("weekday") == DatePart::None);
+  assert(date_part_from_name("year") == DatePart::Year && date_part_from_name("other") == DatePart::None);
 }

@@ -8,6 +8,7 @@ import {
     CARD_SIZE_EXTRA_LARGE,
     CARD_SIZE_EXTRA_TALL,
     CARD_SIZE_EXTRA_WIDE,
+    CARD_SIZE_FOUR_WIDE,
     CARD_SIZE_LANDSCAPE_LARGE,
     CARD_SIZE_LARGE,
     CARD_SIZE_MAX_TALL,
@@ -319,6 +320,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             if (fitsScreen(CARD_SIZE_EXTRA_TALL)) options.push({ size: CARD_SIZE_EXTRA_TALL, label: "Extra Tall (3x1)" });
             if (fitsScreen(CARD_SIZE_WIDE)) options.push({ size: CARD_SIZE_WIDE, label: "Wide (1x2)" });
             if (fitsScreen(CARD_SIZE_EXTRA_WIDE)) options.push({ size: CARD_SIZE_EXTRA_WIDE, label: "Extra Wide (1x3)" });
+            if (fitsScreen(CARD_SIZE_FOUR_WIDE)) options.push({ size: CARD_SIZE_FOUR_WIDE, label: "Four Columns (4×1)" });
             if (cardSupportsUltraWideSize(b))
                 options.push({ size: CARD_SIZE_ULTRA_WIDE, label: "Ultra Wide (1x5)" });
         }
@@ -560,7 +562,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             const cellWidth = (rect.width - (sizeColSpan(currentSize) - 1) * gap) / sizeColSpan(currentSize);
             const cellHeight = (rect.height - (sizeRowSpan(currentSize) - 1) * gap) / sizeRowSpan(currentSize);
             return cardSizeMenuOptions(slot === -2 ? null : c.buttons[slot - 1])
-                .filter((option: { size: number }) => slot !== -2 || [CARD_SIZE_SINGLE, CARD_SIZE_TALL, CARD_SIZE_EXTRA_TALL, CARD_SIZE_WIDE, CARD_SIZE_EXTRA_WIDE, CARD_SIZE_ULTRA_WIDE, CARD_SIZE_LARGE].includes(option.size))
+                .filter((option: { size: number }) => slot !== -2 || [CARD_SIZE_SINGLE, CARD_SIZE_TALL, CARD_SIZE_EXTRA_TALL, CARD_SIZE_WIDE, CARD_SIZE_EXTRA_WIDE, CARD_SIZE_FOUR_WIDE, CARD_SIZE_ULTRA_WIDE, CARD_SIZE_LARGE].includes(option.size))
                 .filter((option: { size: number }) => resizeGridSlot(c.grid, c.sizes, slot, pos, option.size, c.maxSlots, dependencies.layout.gridCols, !c.isSub).accepted)
                 .map((option: { size: number }) => resizeTargetDimensions(option.size, cellWidth, cellHeight, gap));
         },

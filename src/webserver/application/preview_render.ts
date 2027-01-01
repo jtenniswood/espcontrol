@@ -1,4 +1,6 @@
 import { additionalSupportingMode, additionalSupportingSample } from "./card_supporting_information";
+import { subpageKind } from "./config_subpage_options";
+import { isWeatherRadarCard } from "./config_image_options";
 import { state } from "../state/app_instance";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import { cardContractCard } from "../generated/card_contract";
@@ -9,6 +11,7 @@ import { sensorColorFallback } from "../model/sensor_threshold_colors";
 import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { PANEL_CONFIG_MAX_SLOT_COUNT } from "../model/panel_config";
 import { escHtml } from "./ui_primitives";
+import { createSensorGraphPreviewLayout } from "./sensor_graph_preview";
 import { createWeatherDailyPreviewLayout } from "./weather_daily_preview";
 import {
     buttonConfigDisabledForDevice as isButtonConfigDisabledForDevice,
@@ -68,6 +71,8 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
     const { ctx, resolveIcon, sizeClass } = dependencies.grid;
     const { renderSelectionBar, updatePreviewHint } = dependencies.selection;
     const weatherLayout = createWeatherDailyPreviewLayout(document, dependencies.layout.config,
+        () => state.screenRotation === "90" || state.screenRotation === "270");
+    const graphLayout = createSensorGraphPreviewLayout(document, dependencies.layout.config,
         () => state.screenRotation === "90" || state.screenRotation === "270");
     // ── Preview rendering (unified) ────────────────────────────────────────
     function previewHtmlValue(this: any, typePreview?: any, key?: any, fallback?: any) {
@@ -134,6 +139,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         dependencies.updateClockBarItemUi();
         var main: any = els.previewMain;
         weatherLayout.disconnect();
+        graphLayout.disconnect();
         // Keep title focus and the active editor selection through device state refreshes.
         const editor = main.querySelector(".sp-card-name-input") as HTMLInputElement | null;
         const focused = editor && document.activeElement === editor;
@@ -188,6 +194,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         function mount(cell: HTMLElement) {
             if (current) {
                 weatherLayout.unobserve(current);
+                graphLayout.unobserve(current);
                 current.replaceWith(cell);
             } else {
                 els.previewMain.appendChild(cell);
@@ -252,7 +259,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             var slotSz: any = c.sizes[slot];
             var cardOffColor: any = configOptionValue(b.options, "card_off_color").replace(/^#/, "").toUpperCase();
             if (!/^[0-9A-F]{6}$/.test(cardOffColor)) cardOffColor = "";
-            if ((b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) || actionCardSupportsConditionalColours(b)) {
+            const preset = b.type === "subpage" ? subpageKind(b) : "";
+            const image = b.type === "image" || preset === "image" || isWeatherRadarCard(b);
+            const weather = !image && (b.type === "weather" || preset === "weather");
+            if (((b.type === "sensor" || preset === "sensor") && b.sensor !== LOCAL_SENSOR_SOURCE) || actionCardSupportsConditionalColours(b)) {
                 const fallback = sensorColorFallback(b.options);
                 if (fallback) cardOffColor = fallback === "theme" ? "" : fallback;
             }
@@ -301,11 +311,14 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             var labelHtml: any = previewHtmlValue(typePreview, "labelHtml", '<span class="sp-btn-label">' + escHtml(label) + '</span>');
             var iconHtml: any = previewHtmlValue(typePreview, "iconHtml", '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>');
             const supportingMode = additionalSupportingMode(b);
-            const detail = additionalSupportingSample(b, supportingMode);
-            if (detail && b.type !== "image") {
+            const graph = typePreview?.graph;
+            const detail = additionalSupportingSample(b, supportingMode, graph?.value);
+            if (detail && !image) {
                 labelHtml = '<span class="sp-btn-label-row sp-card-label-stack"><span class="sp-btn-label">' +
-                    escHtml(b.type === "weather" ? "Cloudy" : label) + '</span><span class="sp-card-sublabel sp-card-sublabel-line">' +
+                    escHtml(weather ? "Cloudy" : label) + '</span><span class="sp-card-sublabel sp-card-sublabel-line">' +
                     escHtml(detail) + '</span></span>';
+                if (b.type === "subpage") labelHtml = '<span class="sp-btn-label-row">' + labelHtml +
+                    '<span class="sp-subpage-badge mdi mdi-chevron-right"></span></span>';
                 if (supportingMode === "reading")
                     iconHtml = '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>';
             } else if (supportingMode === "off" && ["light_brightness", "light_temperature", "fan_speed", "fan_preset", "slider"].includes(b.type)) {
@@ -319,17 +332,19 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             btn.innerHTML =
                 sensorBadge +
                     iconHtml +
+                    (graph?.html ?? "") +
                     labelHtml;
             // Offer renaming only when the preview displays a name that can be saved.
             if (cardContractCard(b.type)?.normalization?.fields.label.policy !== "clear" &&
-                ((detail && b.type !== "weather") || previewHtmlValue(typePreview, "labelEditable", true))) {
-                makeTitleEditable(btn, b.type === "image");
+                ((detail && !weather) || previewHtmlValue(typePreview, "labelEditable", true))) {
+                makeTitleEditable(btn, image);
             }
             appendResizeHandle(btn);
             mount(btn);
             if (["light_brightness", "fan_speed", "cover", "slider", "light_temperature"].indexOf(b.type) !== -1) {
                 applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
             }
+            if (graph) graphLayout.observe(btn, graph);
             if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
         }
         else {

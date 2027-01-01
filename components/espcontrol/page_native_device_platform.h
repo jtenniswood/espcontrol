@@ -92,6 +92,18 @@ public:
   std::string_view base_url() const override {
     return app_.home_assistant_endpoint().origin();
   }
+  uint32_t history_connection() const override {
+    return ha_api_state_connected() ? ha_read_coordinator().connection_generation() : 0;
+  }
+  bool request_history(std::string_view sensor, unsigned hours) override {
+    // Avoid spending the first refresh on a reply we cannot timestamp yet.
+    if (std::time(nullptr) < 1577836800) return false;
+    esphome::api::HomeassistantActionRequest event;
+    if (!ha_action_begin(event, "esphome.espcontrol_sensor_history", true, 2)) return false;
+    ha_action_add_data(event, "sensor_id", sensor);
+    ha_action_add_data(event, "hours", hours == 1 ? "1" : hours == 6 ? "6" : "24");
+    return ha_action_send(event);
+  }
   void refresh_camera_metadata(std::string_view entity) override {
     ha_schedule_metadata_refresh(std::string(entity), {"access_token", "entity_picture"},
                                  PageNativeSceneState::SUBSCRIPTION_SCOPE);

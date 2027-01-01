@@ -753,6 +753,9 @@ int main() {
   assert(subpage_lawn_mower.options == "subpage_kind=lawn_mower");
   auto subpage_weather = parse_cfg("weather.home;Weather;Weather Partly Cloudy;Auto;indicator;;subpage;;subpage_kind=weather");
   assert(subpage_weather.options == "subpage_kind=weather");
+  auto subpage_wind = parse_cfg("sensor.bearing;Wind;Home;Auto;sensor.speed;;subpage;wind;subpage_kind=weather,wind_source=sensors,wind_arrow=towards");
+  assert(subpage_wind.sensor == "sensor.speed" && weather_wind_uses_sensors(subpage_wind));
+  assert(subpage_wind.options == "subpage_kind=weather,wind_source=sensors,wind_arrow=towards");
   auto subpage_bad_kind = parse_cfg("media_player.bad;Bad;Speaker;Auto;indicator;;subpage;;subpage_kind=audio");
   assert(subpage_bad_kind.options == "");
 
@@ -846,7 +849,7 @@ int main() {
   assert(rise_h == 6 && rise_m == 0 && set_h == 18 && set_m == 0);
 
   OrderResult parsed;
-  parse_order_string("1,2d,3w,4b,5t,6x,7h,8v,9l,10u,99", 11, parsed);
+  parse_order_string("1,2d,3w,4b,5t,6x,7h,8v,9l,10u,11f,99", 12, parsed);
   assert(parsed.positions[0] == 1);
   assert(parsed.positions[1] == 2);
   assert(parsed.row_span[1] == 2 && parsed.col_span[1] == 1);
@@ -858,6 +861,8 @@ int main() {
   assert(parsed.row_span[7] == 3 && parsed.col_span[7] == 2);
   assert(parsed.row_span[8] == 3 && parsed.col_span[8] == 4);
   assert(parsed.row_span[9] == 1 && parsed.col_span[9] == 5);
+  assert(parsed.positions[10] == 11);
+  assert(parsed.row_span[10] == 1 && parsed.col_span[10] == 4);
 
   OrderResult overlap;
   parse_order_string("1b,2,3,4,5,6", 9, overlap);

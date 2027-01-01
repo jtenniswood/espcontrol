@@ -7,6 +7,7 @@
 #include <limits>
 #include <new>
 
+#include "page_modal_admission.h"
 #include "page_renderer_layout.h"
 #include "page_store_runtime.h"
 
@@ -229,7 +230,9 @@ class PageRendererRuntime final : public PageRuntimeResources {
           if(!layout[cell].visible||layout[cell].back||layout[cell].card==NO_CARD)continue;
           const auto* card=store.card(layout[cell].card);
           const auto type=store.field(*card,CardField::TYPE);
-          if(type!="image" && !(type=="media"&&store.field(*card,CardField::SENSOR)=="cover_art"))continue;
+          if(type=="subpage") {
+            if(!admission::subpage_uses_image(store.field(*card,CardField::OPTIONS)))continue;
+          } else if(type!="image" && !(type=="media"&&store.field(*card,CardField::SENSOR)=="cover_art"))continue;
           bool repeated=false;
           for(size_t previous=0;previous<cell;++previous)
             if(layout[previous].visible&&layout[previous].card==layout[cell].card)repeated=true;

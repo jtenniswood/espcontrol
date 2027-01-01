@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "forecast_reference.h"
+#include "i18n_generated.h"
 #include "now_playing_reference.h"
 #include "page_card_dependencies.h"
 #include "nested_page_fixture.h"
@@ -3861,23 +3862,35 @@ void deferred_device_profile(const DeviceUiLimits& limits) {
     assert(commands.loop() == PageCardCommandResult::CANCELLED);
     assert(renderer.back());
     renderer.update_visible();
+    // Fan switches queue on touch-down. A reconnect before CLICKED must
+    // cancel that request without admitting another one on release.
+    const auto requested = actions.commands;
+    const auto sent = sender.sends;
     lv_obj_send_event(widgets[0].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.commands == requested + 1 && actions.admitted && commands.memory().pending == 1);
     ++subscriptions.generation;
     renderer.update_visible();
     report();
     renderer.update_visible();
-    const auto requested = actions.commands;
     lv_obj_send_event(widgets[0].button, LV_EVENT_CLICKED, nullptr);
-    assert(actions.commands == requested);
+    assert(actions.commands == requested + 1);
+    assert(commands.loop() == PageCardCommandResult::CANCELLED);
+    assert(commands.memory().pending == 0 && sender.sends == sent);
     press(0);
+    assert(commands.memory().pending == 1);
     ++subscriptions.generation;
     assert(commands.loop() == PageCardCommandResult::CANCELLED);
+    assert(commands.memory().pending == 0 && sender.sends == sent);
     report();
     renderer.update_visible();
     press(4);
-    sender.on_send = [&](const PageCardCommandSnapshot&) { assert(renderer.open_page(child)); };
+    sender.on_send = [&](const PageCardCommandSnapshot& command) {
+      assert(command.origin.card == origin.card && command.config.entity == "cover.room");
+      assert(renderer.open_page(child));
+    };
     const auto previews = sender.previews;
     assert(commands.loop() == PageCardCommandResult::DISPATCHED && sender.previews == previews);
+    assert(sender.sends == sent + 1 && commands.memory().pending == 0);
     sender.on_send = {};
     assert(renderer.back());
     renderer.update_visible();
@@ -5242,6 +5255,13 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     assert(actions.seeks == 0);
 
     assert(std::strcmp(lv_label_get_text(widgets[3].icon), "OPEN") == 0);
+    subscriptions.send("fan.room", "percentage_step", "10.0");
+    vertical_pointer(device, input, widgets[1].slider, 64, true);
+    vertical_pointer(device, input, widgets[1].slider, 64, false);
+    assert(actions.seeks == 1 && actions.seek_percent == 60);
+    assert(lv_slider_get_value(widgets[1].slider) == 60);
+    assert(std::string_view(lv_label_get_text(widgets[1].value)) == "60%");
+    actions.seeks = 0;
     vertical_pointer(device, input, widgets[1].slider, 0, true);
     vertical_pointer(device, input, widgets[1].slider, 0, false);
     assert(actions.seeks == 1 && actions.seek_percent == 0 && renderer.valid(actions.last));
@@ -7041,7 +7061,7 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
           "switch.guest;Tile;Auto;Auto;;;wifi_qr_card;;ssid64=R3Vlc3Q,security=open,card_off_color=336699",
           "switch.guest;Connect;Auto;Auto;;;wifi_qr;;ssid64=R3Vlc3Q,security=open,wifi_tabs=qr|guest",
           "switch.guest;Invalid;Auto;Auto;;;wifi_qr_card;;ssid64=bad,security=WPA",
-          "light.room;Lamp;Auto;Auto;;;;",
+          "switch.guest;;Auto;Auto;;;wifi_qr;;ssid64=R3Vlc3Q,security=open",
           ";Custom;Auto;Auto;;;wifi_qr;;ssid64=R3Vlc3Q,security=open"};
       for (size_t i = 0; i < 6; ++i)
         assert(writer.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()),
@@ -7121,9 +7141,10 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
   }
   PageBasicTheme theme;
   theme.sensor_font = theme.icon_font = theme.label_font = &lv_font_montserrat_14;
-  theme.translate = [](const char* key) -> const char* {
-    return !std::strcmp(key, "Connect") ? "CONNECT" : key;
-  };
+  // Both the legacy "Connect" label and an empty label use the generated label_connect key.
+  const auto previous_language = espcontrol_language_code();
+  set_espcontrol_language("de");
+  theme.translate = espcontrol_i18n;
   auto callbacks = actions.callbacks();
   callbacks.wifi_qr = Actions<Slots>::action;
   const auto make_port = [&](PageBasicActions cb, PageQrTileView* tiles) {
@@ -7197,8 +7218,11 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_flag(widgets[1].forecast, LV_OBJ_FLAG_HIDDEN));
     assert(!qrs.snapshot(3, renderer.binding(3)).ready);
-    assert(!std::strcmp(lv_label_get_text(widgets[2].label), "CONNECT") &&
-           !std::strcmp(lv_label_get_text(widgets[5].label), "Custom"));
+    for (size_t slot : {2, 4, 5})
+      assert(!lv_obj_has_flag(widgets[slot].label, LV_OBJ_FLAG_HIDDEN));
+    assert(!std::strcmp(lv_label_get_text(widgets[2].label), "Verbinden"));
+    assert(!std::strcmp(lv_label_get_text(widgets[4].label), "Verbinden"));
+    assert(!std::strcmp(lv_label_get_text(widgets[5].label), "Custom"));
     assert(!lv_obj_has_flag(widgets[2].icon, LV_OBJ_FLAG_HIDDEN) &&
            lv_obj_has_flag(widgets[2].forecast, LV_OBJ_FLAG_HIDDEN));
     for (auto selection : {LV_STATE_DEFAULT, LV_STATE_PRESSED, LV_STATE_CHECKED,
@@ -7303,6 +7327,7 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
   }
   assert(qrs.shutdown() && arena.live == 0);
   lv_obj_delete(page);
+  set_espcontrol_language(previous_language);
   std::printf(
       "%s: QR cards/buttons: 1000 navigation cycles, guarded modal taps, white/compact/spanning layout and "
       "stable resources\n",
@@ -7942,6 +7967,160 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
   std::printf("%s: on-state patterns, corrected colours, plain/Back reuse, 1000 bounded navigation cycles\n", limits.device_profile);
 }
 
+static void sensor_graph_partial_refresh() {
+  struct Trace {
+    SensorGraph graph;
+    size_t allocations = 0;
+  } trace;
+  trace.graph.settings.hours = 24;
+  for (unsigned i = 0; i <= 72; ++i)
+    trace.graph.update(i * trace.graph.period(), i == 36 ? NAN : 5.f);
+  const auto paint = [](lv_event_t *event) {
+    auto& trace = *static_cast<Trace*>(lv_event_get_user_data(event));
+    const auto before = lv_allocations;
+    draw_sensor_graph(lv_event_get_layer(event), trace.graph, {20, 48, 458, 208}, 1, nullptr,
+                      lv_color_white(), lv_color_hex(0x00ff00));
+    trace.allocations += lv_allocations - before;
+  };
+  auto* screen = lv_screen_active();
+  lv_obj_add_event_cb(screen, paint, LV_EVENT_DRAW_MAIN, &trace);
+  lv_obj_invalidate(screen);
+  lv_refr_now(lv_display_get_default());
+  lv_obj_remove_event_cb_with_user_data(screen, paint, &trace);
+  // Both sides of the 32-row buffer boundary must show the line and the gap.
+  for (int y : {127, 128}) {
+    assert(framebuffer[y * 480 + 100] == 0x07e0 && framebuffer[y * 480 + 400] == 0x07e0);
+    assert(framebuffer[y * 480 + 239] != 0x07e0);
+  }
+  // Two flat runs plus a dot should cost less than one draw task per interval.
+  assert(trace.allocations < trace.graph.used);
+  lv_obj_invalidate(screen);
+}
+
+enum class GraphLayout { NUMBER, READING, SUBPAGE_READING };
+
+template <size_t slots>
+static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars, GraphLayout layout) {
+  const bool stacked = layout != GraphLayout::NUMBER;
+  std::string config = layout == GraphLayout::SUBPAGE_READING
+                           ? ";Power;Auto;Auto;sensor.power;W;subpage;1;subpage_kind=sensor,sensor_graph=1/"
+                           : ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/";
+  config += bars ? "bars/00FF00//" : "line/00FF00//";
+  if (stacked) config += ",supporting_information=reading";
+  Fixture fixture(limits, config);
+  Arena arena;
+  Subscriptions subscriptions;
+  PageCardDependencies dependencies;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {128, 128, 8192});
+  auto* page = lv_obj_create(lv_screen_active());
+  lv_obj_set_size(page, 480, 480);
+  std::array<lv_coord_t, 6> columns{160, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST};
+  std::array<lv_coord_t, 4> rows{160, 130, 130, LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(page, columns.data(), rows.data());
+  std::array<PageBasicWidgets, slots> widgets{};
+  for (auto& w : widgets) {
+    w.button = lv_button_create(page);
+    w.icon = lv_label_create(w.button);
+    w.label = lv_label_create(w.button);
+    lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    w.sensor_container = lv_obj_create(w.button);
+    lv_obj_set_size(w.sensor_container, 100, 32);
+    w.value = lv_label_create(w.sensor_container);
+    w.unit = lv_label_create(w.sensor_container);
+  }
+  PageBasicTheme theme;
+  Actions<slots> actions;
+  {
+    PageBasicLvglPort<slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme,
+                                  actions.callbacks());
+    assert(port.initialize());
+    PageRendererRuntime<slots> renderer(limits, arena, port);
+    actions.renderer = &renderer;
+    assert(renderer.prepare(fixture.store) && state.prepare(fixture.store));
+    renderer.activate_prepared(fixture.store);
+    state.activate_prepared(fixture.store);
+    struct History {
+      uint32_t generation = 1;
+      int requests = 0;
+      uint32_t history_connection() const { return generation; }
+      bool request_history(std::string_view name, unsigned window) {
+        assert(name == "sensor.power" && window == 1);
+        ++requests;
+        return true;
+      }
+    } history;
+    // At startup a sensor may have history before its first live report.
+    subscriptions.send("sensor.power", "", "unavailable");
+    port.sample_graphs(false);
+    port.request_graphs(history);
+    lv_tick_inc(2500);
+    port.request_graphs(history);
+    assert(history.requests == 1);
+    const auto payload = "7,8,9" + std::string(57, ',');
+    assert(!port.merge_graphs("sensor.other", 1, payload));
+    assert(!port.merge_graphs("sensor.power", 6, payload));
+    assert(port.merge_graphs("sensor.power", 1, payload));
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    lv_refr_now(lv_display_get_default());
+    const auto& w = widgets[0];
+    auto* top = stacked ? w.icon : w.sensor_container;
+    assert(!lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(top));
+    lv_area_t top_area, title;
+    lv_obj_get_coords(top, &top_area);
+    lv_obj_get_coords(w.label, &title);
+    if (stacked) assert(std::string_view(lv_label_get_text(w.value)) == "--");
+    size_t plotted = 0;
+    for (size_t i = 0; i < framebuffer.size(); ++i) {
+      if (framebuffer[i] != 0x07e0) continue;
+      const int y = static_cast<int>(i / 480);
+      assert(y > top_area.y2 && y < title.y1);
+      ++plotted;
+    }
+    assert(plotted > 30);
+    // A successful replay must not enqueue another screen refresh.
+    const auto allocations = lv_allocations;
+    assert(port.merge_graphs("sensor.power", 1, payload));
+    lv_refr_now(lv_display_get_default());
+    assert(lv_allocations == allocations);
+    lv_tick_inc(500);
+    history.generation++;
+    port.request_graphs(history);
+    lv_tick_inc(2500);
+    port.request_graphs(history);
+    assert(history.requests == 2);
+    for (int i = 0; i <= 60; ++i) {
+      subscriptions.send("sensor.power", "", i % 2 ? "15" : "17");
+      lv_tick_inc(60000);
+      port.sample_graphs(false);
+    }
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    lv_refr_now(lv_display_get_default());
+    assert(std::count(framebuffer.begin(), framebuffer.end(), 0x07e0) > 30);
+    // Rebuilding the view without a new configuration retains local samples.
+    const auto before = std::count(framebuffer.begin(), framebuffer.end(), 0x07e0);
+    assert(renderer.prepare(fixture.store));
+    renderer.activate_prepared(fixture.store);
+    port.sample_graphs(true);
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    lv_refr_now(lv_display_get_default());
+    assert(std::count(framebuffer.begin(), framebuffer.end(), 0x07e0) == before);
+    // A report within the same clock tick must also update the plotted value.
+    subscriptions.send("sensor.power", "", "500");
+    port.sample_graphs(true);
+    renderer.update_visible();
+    lv_refr_now(lv_display_get_default());
+    assert(std::count(framebuffer.begin(), framebuffer.end(), 0x07e0) != before);
+    renderer.retire_active();
+    state.retire_active();
+  }
+  assert(!arena.live);
+  lv_obj_delete(page);
+}
+
+
 int main() {
   std::setvbuf(stdout, nullptr, _IOLBF, 0);
   lv_init();
@@ -7964,6 +8143,21 @@ int main() {
     const char* filter = std::getenv("ESPCONTROL_TEST_DEVICE");
     if (filter && std::strcmp(filter, limits.device_profile) != 0) continue;
     const char* family = std::getenv("ESPCONTROL_TEST_FAMILY");
+    if (!family || std::strcmp(family, "sensor_graph") == 0) {
+      sensor_graph_partial_refresh();
+      for (auto layout : {GraphLayout::NUMBER, GraphLayout::READING, GraphLayout::SUBPAGE_READING}) {
+        for (bool bars : {false, true}) {
+          switch (limits.slot_count) {
+            case 6: sensor_graph_pixels<6>(limits, bars, layout); break;
+            case 9: sensor_graph_pixels<9>(limits, bars, layout); break;
+            case 15: sensor_graph_pixels<15>(limits, bars, layout); break;
+            case 20: sensor_graph_pixels<20>(limits, bars, layout); break;
+            default: assert(false);
+          }
+        }
+      }
+      if (family) continue;
+    }
     if (!family || std::strcmp(family, "on_pattern") == 0) {
       switch (limits.slot_count) {
         case 6: on_pattern_profile<6>(limits); break;

@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 production = (root / "components/artwork_image/artwork_image.cpp").read_text()
-pipeline = production.split("struct P4PipelineJob {", 1)[1].split("\n#endif", 1)[0]
+pipeline = production.split("struct P4PipelineJob {", 1)[1].split("\n#endif\n\ninline bool is_color_on", 1)[0]
 pipeline = "struct P4PipelineJob {" + pipeline.replace(" private:", " public:")
 source = r'''
 #include <algorithm>
@@ -40,6 +40,21 @@ static void ignore_debug_log(const char *, ...) {}
 #define ESP_LOGD(tag, ...) ignore_debug_log(__VA_ARGS__)
 uint32_t millis() { return 100; }
 struct ArtworkImage {};
+#ifdef USE_ESPCONTROL_NEXT_COVER
+#define USE_ARTWORK_IMAGE_JPEG_SUPPORT
+constexpr int HTTP_CODE_OK = 200;
+struct P4JpegTarget {};
+struct P4DecodedJpeg { bool ready = false; };
+void decode_p4_jpeg_in_background(const uint8_t *data, size_t size, const P4JpegTarget &,
+                                  const std::atomic<bool> &cancelled, P4DecodedJpeg &decoded) {
+  assert(!cancelled && data && size == 5000 && data[0] == 0xff && data[1] == 0xd8);
+  decoded.ready = true;
+}
+static ArtworkImage *prefetch_worker_owner=nullptr;
+#endif
+static void esp_crt_bundle_attach() {}
+static bool verified_tls=false;
+static int timeout_ms = 0;
 namespace http_request { struct Header { std::string name, value; }; }
 using SemaphoreHandle_t = void *;
 using TaskHandle_t = void *;
@@ -57,7 +72,8 @@ static int allocations = 0;
 static bool fail_alloc = false;
 void *heap_caps_malloc(size_t size, int) { return std::malloc(size); }
 void heap_caps_free(void *data) { std::free(data); }
-size_t heap_caps_get_free_size(int) { return 32 * 1024 * 1024; }
+static size_t available = 32 << 20;
+size_t heap_caps_get_free_size(int) { return available; }
 void *heap_caps_realloc(void *data, size_t size, int) {
   ++allocations;
   return fail_alloc ? nullptr : std::realloc(data, size);
@@ -69,6 +85,7 @@ struct esp_http_client_event_t {
   Client *client = nullptr; const char *header_key = nullptr, *header_value = nullptr;
 };
 struct esp_http_client_config_t {
+  void (*crt_bundle_attach)() = nullptr;
   const char *url = nullptr; int method = 0, timeout_ms = 0;
   bool disable_auto_redirect = false; int max_redirection_count = 0, auth_type = 0;
   int (*event_handler)(esp_http_client_event_t *) = nullptr;
@@ -92,8 +109,8 @@ struct Client {
   bool closed = false;
 };
 static std::vector<Response> responses;
-static int reads = 0, network_operations = 0, closes = 0;
-static std::function<void()> on_read, on_cleanup;
+static int reads = 0, network_operations = 0, closes = 0, header_fetches = 0;
+static std::function<void()> on_open, on_read, on_cleanup;
 int emit(Client *client, int id, const char *data = nullptr, size_t size = 0) {
   esp_http_client_event_t event{id, client->context, const_cast<char *>(data), static_cast<int>(size), client};
   if (id == HTTP_EVENT_ON_HEADER) {
@@ -102,8 +119,10 @@ int emit(Client *client, int id, const char *data = nullptr, size_t size = 0) {
   return client->handler(&event);
 }
 Client *esp_http_client_init(esp_http_client_config_t *config) {
+  verified_tls = config->crt_bundle_attach == esp_crt_bundle_attach;
   ++network_operations;
-  assert(config->disable_auto_redirect && config->timeout_ms == 6500);
+  assert(config->disable_auto_redirect);
+  timeout_ms = config->timeout_ms;
   return new Client{config->user_data, config->event_handler};
 }
 int esp_http_client_set_user_data(Client *client, void *context) { client->context = context; return ESP_OK; }
@@ -121,10 +140,11 @@ int esp_http_client_delete_header(Client *, const char *) { return ESP_OK; }
 int esp_http_client_get_status_code(Client *client) { return responses.at(client->response).status; }
 int64_t esp_http_client_get_content_length(Client *client) { return responses.at(client->response).reported_size; }
 int esp_http_client_open(Client *client, int) {
+  if (on_open) { auto callback = std::move(on_open); on_open = {}; callback(); }
   ++network_operations; client->closed = false; client->offset = 0; return ESP_OK;
 }
 int64_t esp_http_client_fetch_headers(Client *client) {
-  ++network_operations;
+  ++network_operations; ++header_fetches;
   emit(client, HTTP_EVENT_ON_HEADER);
   const auto &response = responses.at(client->response);
   if (response.data_with_headers && !response.body.empty()) {
@@ -180,9 +200,13 @@ int main() {
   P4ImagePipeline &pipeline = P4ImagePipeline::instance();
   ArtworkImage owner;
   uint32_t generation = 0;
-  auto run = [&]() {
+  auto run = [&](const char *url = "http://example.local/image.jpg") {
     std::vector<http_request::Header> headers;
-    assert(pipeline.submit(&owner, ++generation, 1, "http://example.local/image.jpg", headers));
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    assert(pipeline.submit(&owner, ++generation, 1, url, headers, {}));
+#else
+    assert(pipeline.submit(&owner, ++generation, 1, url, headers));
+#endif
     P4PipelineJob *job = pipeline.next_job_();
     assert(job);
     auto *result = pipeline.perform_(job);
@@ -193,13 +217,15 @@ int main() {
   auto reset = [&] {
     pipeline.reset_client_();
     responses = {Response{}};
-    reads = allocations = closes = 0;
+    reads = allocations = closes = header_fetches = 0;
+    available = 32 << 20;
     fail_alloc = false;
   };
   reset();
   for (int i = 0; i < 100; ++i) {
     auto *result = run();
     assert(result && result->error == ESP_OK && result->size == 5000);
+    assert(timeout_ms == LOCAL_ARTWORK_HTTP_TIMEOUT_MS && !verified_tls);
     assert(std::string(reinterpret_cast<char *>(result->data), result->size) == responses[0].body);
     assert(pipeline.client_ && pipeline.client_->context == nullptr);
     delete result;
@@ -269,6 +295,53 @@ int main() {
   responses[0].data_with_headers = true;
   result = run();
   assert(result->status == 500 && result->size == 0 && reads == 0 && pipeline.client_->cached == 0); delete result;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  // Switch from a reusable foreground client to verified HTTPS and back.
+  responses[0] = Response{};
+  prefetch_worker_owner = &owner;
+  result = run("https://cdn.example/next.jpg");
+  assert(result->error == ESP_OK && verified_tls && !pipeline.client_);
+  assert(timeout_ms > 0 && timeout_ms < LOCAL_ARTWORK_HTTP_TIMEOUT_MS);
+  assert(result->jpeg.ready && !result->data && result->size == 5000);
+  delete result;
+  prefetch_worker_owner = nullptr;
+  result = run();
+  assert(result->data && !verified_tls && timeout_ms == LOCAL_ARTWORK_HTTP_TIMEOUT_MS);
+  delete result;
+  prefetch_worker_owner = &owner;
+  responses[0].status = 302;
+  result = run("https://cdn.example/redirect");
+  assert(result->error == ESP_ERR_HTTP_MAX_REDIRECT && !pipeline.client_);
+  delete result;
+  reset();
+  responses[0].body = "GIF89a";
+  result = run("https://cdn.example/not-jpeg");
+  assert(result->error == ESP_ERR_INVALID_SIZE && !pipeline.client_);
+  delete result;
+  reset(); on_open = cancel_without_network;
+  assert(!run() && !pipeline.client_ && header_fetches == 0 && reads == 0);
+  reset(); responses[0].status = 206;
+  result = run();
+  assert(result->error != ESP_OK && !result->jpeg.ready && reads == 0); delete result;
+  // Neither a dishonest MIME nor chunked delivery may raise the JPEG limit.
+  reset(); responses[0].mime = "image/gif";
+  responses[0].reported_size = IMAGE_PIPELINE_STANDARD_TRANSFER_LIMIT_BYTES + 1;
+  result = run();
+  assert(result->error == ESP_ERR_INVALID_SIZE && reads == 0 && allocations == 0); delete result;
+  responses[0].reported_size = -1;
+  responses[0].body.resize(IMAGE_PIPELINE_STANDARD_TRANSFER_LIMIT_BYTES + 1);
+  result = run();
+  assert(result->error == ESP_ERR_INVALID_SIZE && !result->data && !result->jpeg.ready); delete result;
+  // Enforce the reserve on the first allocation and again on later growth.
+  reset(); available = IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES + 4999;
+  result = run();
+  assert(result->error == ESP_ERR_NO_MEM && allocations == 0); delete result;
+  reset(); responses[0].reported_size = -1;
+  responses[0].body.resize(20000);
+  on_read = [] { on_read = [] { available = IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES; }; };
+  result = run();
+  assert(result->error == ESP_ERR_NO_MEM && allocations == 1 && !result->data); delete result;
+#endif
   pipeline.reset_client_();
   std::puts("P4 worker: explicit read bytes, optional callbacks, cached/chunked bodies, rejection, cancellation and redirects passed");
 }
@@ -277,8 +350,9 @@ with tempfile.TemporaryDirectory(prefix="p4-pipeline-runtime-") as directory:
     temp = Path(directory)
     (temp / "test.cpp").write_text(source)
     executable = temp / "test"
-    subprocess.run(shlex.split(os.environ.get("CXX", "c++")) + [
-        "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(root / "components/artwork_image"),
-        str(temp / "test.cpp"), "-o", str(executable)
-    ], check=True)
-    subprocess.run([str(executable)], check=True)
+    for flags in ([], ["-DUSE_ESPCONTROL_NEXT_COVER"]):
+        subprocess.run(shlex.split(os.environ.get("CXX", "c++")) + [
+            "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(root / "components/artwork_image"),
+            *flags, str(temp / "test.cpp"), "-o", str(executable)
+        ], check=True)
+        subprocess.run([str(executable)], check=True)

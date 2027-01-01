@@ -1,5 +1,30 @@
 [
   {
+    "name": "Weather preset keeps both current readings",
+    "input": "weather.home;Local;Weather Partly Cloudy;Auto;indicator;;subpage;;supporting_information=temperature_humidity,subpage_kind=weather",
+    "expected": { "entity": "weather.home", "label": "Local", "icon": "Weather Partly Cloudy", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "", "options": "supporting_information=temperature_humidity,subpage_kind=weather" }
+  },
+  {
+    "name": "Weather preset keeps separate wind sensors and drops current conditions detail",
+    "input": "sensor.bearing;Wind;Home;Auto;sensor.speed;;subpage;wind;subpage_kind=weather,wind_source=sensors,wind_arrow=towards,supporting_information=humidity",
+    "expected": { "entity": "sensor.bearing", "label": "Wind", "icon": "Home", "icon_on": "Auto", "sensor": "sensor.speed", "unit": "", "type": "subpage", "precision": "wind", "options": "subpage_kind=weather,wind_source=sensors,wind_arrow=towards" }
+  },
+  {
+    "name": "Weather preset keeps radar fit and image source",
+    "input": "camera.radar;Radar;Home;Auto;indicator;;subpage;;subpage_kind=weather,image_modal_mode=fit,weather_radar",
+    "expected": { "entity": "camera.radar", "label": "Radar", "icon": "Home", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "", "options": "subpage_kind=weather,image_modal_mode=fit,weather_radar" }
+  },
+  {
+    "name": "Camera preset keeps hidden labels and refresh settings",
+    "input": "camera.door;Door;Camera;Auto;indicator;;subpage;;subpage_kind=image,image_modal_refresh_mode=periodic,image_label=off",
+    "expected": { "entity": "camera.door", "label": "Door", "icon": "Camera", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "", "options": "subpage_kind=image,image_modal_refresh_mode=periodic,image_label=off" }
+  },
+  {
+    "name": "Lights preset keeps both icons and brightness",
+    "input": "light.room;Room;Lightbulb Off;Lightbulb;indicator;;subpage;;supporting_information=brightness,subpage_kind=lights",
+    "expected": { "entity": "light.room", "label": "Room", "icon": "Lightbulb Off", "icon_on": "Lightbulb", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "", "options": "supporting_information=brightness,subpage_kind=lights" }
+  },
+  {
     "name": "Climate preset retains target and actual temperature choices",
     "input": "climate.study;Study;Thermostat;Auto;indicator;;subpage;;subpage_kind=climate,label_display=actual,number_display=target",
     "expected": { "entity": "climate.study", "label": "Study", "icon": "Thermostat", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "", "options": "subpage_kind=climate,label_display=actual,number_display=target" }

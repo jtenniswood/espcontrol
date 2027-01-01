@@ -20,7 +20,8 @@ export const WEATHER_RADAR_OPTION = cardContractOptionName("weather_radar");
 
 // Radar uses the same saved card type and runtime as Camera.
 export function isWeatherRadarCard(button?: { type?: string; options?: string }): boolean {
-    return button?.type === "image" && configOptionEnabled(button.options, WEATHER_RADAR_OPTION);
+    return (button?.type === "image" || (button?.type === "subpage" &&
+        configOptionValue(button.options, "subpage_kind") === "weather")) && configOptionEnabled(button.options, WEATHER_RADAR_OPTION);
 }
 
 export interface ConfigImageOptionsDependencies {
@@ -74,7 +75,8 @@ export function createConfigImageOptionsFeature(dependencies: ConfigImageOptions
             IMAGE_SLOT_CAPACITY + " of these cards across the main page and subpages.";
     }
     function isImageCard(this: any, button?: any) {
-        return !!button && (button.type === "image" ||
+        return !!button && (button.type === "image" || isWeatherRadarCard(button) ||
+            (button.type === "subpage" && configOptionValue(button.options, "subpage_kind") === "image") ||
             (button.type === "media" && mediaEditorMode(button.sensor) === "cover_art"));
     }
     function activeGridSlots(this: any, grid?: any) {
@@ -197,6 +199,12 @@ export function createConfigImageOptionsFeature(dependencies: ConfigImageOptions
         }
         if (configOptionEnabled(options, WEATHER_RADAR_OPTION))
             out = setConfigOption(out, WEATHER_RADAR_OPTION, true);
+        if (draft) {
+            const kind = configOptionValue(options, "subpage_kind");
+            if (kind === "image" && !configOptionEnabled(out, IMAGE_LABEL_OPTION))
+                out = setConfigOptionValue(out, IMAGE_LABEL_OPTION, "off");
+            if (kind === "image" || kind === "weather") out = setConfigOptionValue(out, "subpage_kind", kind);
+        }
         return preserveCardColorOptions(options, out);
     }
     function setImageLabelEnabled(this: any, b?: any, enabled?: any) {

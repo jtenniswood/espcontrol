@@ -6,6 +6,7 @@ import { encodePanelPageDocument } from "./panel_config_conversion";
 import { childPageKey } from "./page_keys";
 import { encodeConfigField } from "./config_primitives";
 import {
+  isBackOrderToken,
   parseStructuredSubpageConfig,
   structuredSubpageFromParsed,
   type StructuredSubpageConfig,
@@ -87,9 +88,10 @@ function normalizeTransferSubpage(value: unknown, context: string): StructuredSu
   if (!Array.isArray(value.order) || !value.order.every((item) => {
     if (typeof item !== "string") return false;
     if (!item) return true;
-    if (/^B(?:d|w|b|t|x)?$/.test(item)) return true;
-    const match = /^(\d+)(?:d|w|b|t|x|q|h|v|p|l)?$/.exec(item);
-    return !!match && Number(match[1]) >= 1 && Number(match[1]) <= buttons.length;
+    if (isBackOrderToken(item)) return true;
+    const match = /^(\d+)([a-z]?)$/.exec(item);
+    return !!match && Number(match[1]) >= 1 && Number(match[1]) <= buttons.length &&
+      CARD_SIZE_DEFINITIONS.some(({ token }) => token === match[2]);
   })) {
     throw transferError("Invalid card code - " + context + " has an invalid order");
   }

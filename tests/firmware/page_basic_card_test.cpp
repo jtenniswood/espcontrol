@@ -89,6 +89,33 @@ void subpage_presets(const DeviceUiLimits &limits) {
   assert(prepare_basic_card(text.store, 0, definition, &pool));
   assert(definition.opens_subpage() && definition.kind == BasicCardKind::TEXT);
   assert(definition.escaped_newlines);
+  assert(state.prepare(text.store));
+  state.activate_prepared(text.store);
+  subscriptions.send("input_text.warnings", "", R"(rain\n\nwind)");
+  assert(std::string_view(read_basic_card(definition, {17, 0}, state).text) == "Rain\n\nWind");
+
+  struct DetailCase {
+    const char *preset, *mode, *entity, *primary, *attribute, *reading, *expected;
+  };
+  for (const auto& test : std::initializer_list<DetailCase>{
+      {"lights", "brightness", "light.desk", "on", "brightness", "255", "100%"},
+      {"lights", "temperature", "light.desk", "on", "color_temp_kelvin", "3000", "3000 K"},
+      {"vacuum", "battery", "vacuum.flat", "cleaning", "battery_level", "54", "54%"},
+      {"lawn_mower", "battery", "lawn_mower.yard", "mowing", "battery_level", "78", "78%"},
+      {"cover", "tilt", "cover.desk", "open", "current_tilt_position", "65", "65% tilt"},
+      {"lock", "status", "lock.door", "locked", "", "", "Locked"},
+      {"media", "state", "media_player.room", "playing", "", "", "Playing"},
+  }) {
+    Fixture folder(limits, std::string(test.entity) + ";Room;;;indicator;;subpage;;subpage_kind=" +
+                   test.preset + ",supporting_information=" + test.mode);
+    assert(prepare_basic_card(folder.store, 0, definition, &pool) && definition.opens_subpage() && !definition.ha_input);
+    assert(state.prepare(folder.store));
+    state.activate_prepared(folder.store);
+    subscriptions.send(test.entity, "", test.primary);
+    if (*test.attribute) subscriptions.send(test.entity, test.attribute, test.reading);
+    const auto result = read_basic_card(definition, {17, 0}, state);
+    assert(result.label == "Room" && result.supporting_text() == test.expected);
+  }
 }
 
 void display_text() {
@@ -372,6 +399,19 @@ void profile(const DeviceUiLimits &limits) {
   Fixture folder_entity(limits,"light.room;Room;;;indicator;;subpage;;");assert(prepare_basic_card(folder_entity.store,0,definition));assert(definition.folder_mode==BasicFolderMode::ENTITY);
   assert(state.prepare(folder_entity.store));state.activate_prepared(folder_entity.store);subs.send("light.room","","on");assert(read_basic_card(definition,{17,0},state).on);
   subs.send("light.room","","unavailable");assert(!read_basic_card(definition,{17,0},state).on);
+  Fixture presence(limits,"binary_sensor.room;Room;;;indicator;;subpage;;subpage_kind=presence,supporting_information=status");
+  assert(prepare_basic_card(presence.store,0,definition) && definition.opens_subpage());
+  assert(state.prepare(presence.store));state.activate_prepared(presence.store);
+  for (const auto* report : {"on", "detected", "off", "unknown", "unavailable"}) {
+    subs.send("binary_sensor.room", "", report);
+    const auto count = allocations;
+    value = read_basic_card(definition, {17,0}, state);
+    const auto raw = std::string_view(report);
+    const bool active = raw == "on" || raw == "detected";
+    assert(value.on == active && value.label == "Room");
+    assert(value.supporting_text() == (active ? "Detected" : raw == "off" ? "Clear" : "Unavailable"));
+    assert(allocations == count);
+  }
   Fixture folder_climate(limits,"climate.room;Room;;;indicator;;subpage;;subpage_kind=climate");assert(prepare_basic_card(folder_climate.store,0,definition));assert(definition.folder_mode==BasicFolderMode::CLIMATE);
   assert(state.prepare(folder_climate.store));state.activate_prepared(folder_climate.store);subs.send("climate.room","","heat");assert(!read_basic_card(definition,{17,0},state).on);
   for(const auto working:{"heating","cooling","drying","fan"}){subs.send("climate.room","hvac_action",working);assert(read_basic_card(definition,{17,0},state).on);}
@@ -1887,6 +1927,31 @@ void weather_profile(const DeviceUiLimits &limits) {
   value = read_basic_card(definition, {17, 0}, state);
   assert(value.formatted_label && std::string_view(value.text) == "Partly Cloudy Night");
   assert(value.supporting_text() == "--");
+  for (const bool folder : {false, true}) {
+    Fixture combined(limits, folder
+        ? "weather.home;Local;;;indicator;;subpage;;supporting_information=temperature_humidity,subpage_kind=weather"
+        : "weather.home;;;;;;weather;;supporting_information=temperature_humidity");
+    assert(prepare_basic_card(combined.store, 0, definition) && state.prepare(combined.store));
+    assert(definition.opens_subpage() == folder);
+    state.activate_prepared(combined.store);
+    transport.send("weather.home", "", "sunny");
+    transport.send("weather.home", "temperature", "-2.50");
+    transport.send("weather.home", "temperature_unit", "°C");
+    assert(read_basic_card(definition, {17, 0}, state).supporting_text() == "-2.5 °C / --");
+    transport.send("weather.home", "humidity", "61");
+    value = read_basic_card(definition, {17, 0}, state);
+    assert(value.label == "Sunny" && value.supporting_text() == "-2.5 °C / 61 %");
+    transport.send("weather.home", "", "custom__condition");
+    value = read_basic_card(definition, {17, 0}, state);
+    assert(value.formatted_label && std::string_view(value.text) == "Custom Condition");
+    assert(value.supporting_text() == "-2.5 °C / 61 %");
+    transport.send("weather.home", "humidity", "101");
+    assert(read_basic_card(definition, {17, 0}, state).supporting_text() == "-2.5 °C / --");
+  }
+  Fixture week(limits, "weather.home;Local;;;indicator;;subpage;daily;subpage_kind=weather");
+  assert(prepare_basic_card(week.store, 0, definition) && definition.opens_subpage());
+  assert(basic_card_is_forecast(week.store, 0) == card_runtime_weather_forecast_supported());
+  assert((definition.kind == BasicCardKind::FORECAST) == card_runtime_weather_forecast_supported());
   Fixture empty(limits,";;;;;;weather;0;");assert(prepare_basic_card(empty.store,0,definition));assert(state.prepare(empty.store));state.activate_prepared(empty.store);value=read_basic_card(definition,{17,0},state);assert(value.label=="Cloudy");
   Fixture forecast(limits,"weather.home;;;;;;weather;daily;");
   if (card_runtime_weather_forecast_supported()) {
@@ -2327,7 +2392,135 @@ void supporting_option_lookup() {
   assert(cfg_option_value(options, "playlist_player_label") == "Office, Sonos");
   assert(cfg_option_value("supporting_information=,supporting_information=off", "supporting_information").empty());
 }
+static void sensor_graph_history() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("6/line/53E0D5/-3/15");
+  assert(g.settings.color == 0x53E0D5 && g.period() == 300000);
+  assert(!parse_sensor_graph("6/line//10/9").hours);
+  assert(!parse_sensor_graph("6/bars/AAAAAG//").hours);
+  assert(!parse_sensor_graph("2/line///").hours);
+  assert(!parse_sensor_graph("6/unknown///").hours);
+  assert(!parse_sensor_graph("6/bars//nan/2").hours);
+  assert(std::isnan(sensor_graph_value({PageEntityStatus::STALE, {}, {}, "0"})));
+  assert(std::isnan(sensor_graph_value({PageEntityStatus::AVAILABLE, {}, {}, "5.6W"})));
+  assert(sensor_graph_value({PageEntityStatus::AVAILABLE, {}, {}, "-5.2"}) == -5.2f);
+  const uint32_t start = UINT32_MAX - 200;
+  assert(!g.update(start, NAN));
+  assert(g.update(start, -1));
+  assert(g.update(start + 100, 3));
+  assert(g.used == 0 && g.point(0) == 3 && g.visible_minutes() == 25);
+  g.update(start + g.period(), NAN);
+  assert(g.point(1) == 3 && std::isnan(g.point(0)));
+  g.update(start + 2 * g.period(), 5);
+  assert(std::isnan(g.point(1)) && g.point(2) == 3);
+  double lo, hi;
+  assert(g.range(lo, hi, 0) && lo == -3 && hi == 15);
+  g.update(start + 100 * g.period(), 4);
+  assert(!g.used);
+  for (unsigned i = 101; i <= 200; i++) g.update(start + i * g.period(), i);
+  assert(g.used == 72 && g.point(72) == 128 && g.point(1) == 199 && g.visible_minutes() == 360);
+  g = {};
+  g.settings = parse_sensor_graph("1/bars///");
+  assert(g.period() == 60000 && g.intervals() == 60);
+  g.update(0, -5);
+  assert(g.range(lo, hi, 0) && lo <= -5 && hi >= 0);
+  g.update(60000, 32);
+  const auto csv = std::string(",2.5,,0,-4") + std::string(55, ',');
+  bool changed = false;
+  assert(g.merge_history(csv, changed) && changed);
+  assert(g.used == 5 && g.live == 32 && g.point(1) == -5 && g.point(2) == 2.5f);
+  assert(std::isnan(g.point(3)) && g.point(4) == 0 && g.point(5) == -4);
+  assert(g.merge_history(csv, changed) && !changed);
+  assert(!g.merge_history("1,2", changed) && !g.merge_history(csv + ",", changed));
+  assert(!g.merge_history("1,nan" + std::string(58, ','), changed) && g.point(1) == -5);
+  g.update(120000, 41);
+  assert(g.point(1) == 32 && g.point(3) == 2.5f && g.point(6) == -4);
+  assert(g.merge_history(std::string(59, ',') + "15", changed) && changed && g.point(60) == 15);
+  assert(g.point(1) == 32 && g.live == 41);
+}
+
+static void sensor_graph_unavailable() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("24/line//0/50");
+  const uint32_t start = UINT32_MAX - 500;
+  assert(g.due(start) && !g.update(start, NAN) && g.started);
+  assert(!g.due(start + g.period() - 1) && g.due(start + g.period()));
+  assert(!g.update(start + g.period(), NAN) && !g.used);
+  double lo, hi;
+  assert(!g.range(lo, hi, 1));
+
+  bool changed = false;
+  const auto csv = std::string("23,,27") + std::string(69, ',');
+  assert(g.merge_history(csv, changed) && changed);
+  assert(g.range(lo, hi, 1) && lo == 0 && hi == 50);
+  assert(std::isnan(g.live) && g.point(1) == 23 && std::isnan(g.point(2)) && g.point(3) == 27);
+  assert(g.update(start + 2 * g.period(), 25));
+  assert(g.live == 25 && std::isnan(g.point(1)) && g.point(2) == 23 && g.point(4) == 27);
+
+  // A reply can arrive even before the first scene maintenance tick.
+  g = {};
+  g.settings = parse_sensor_graph("24/line///");
+  assert(g.merge_history(csv, changed) && changed && !g.started);
+  assert(!g.update(start, NAN) && g.started && g.point(1) == 23);
+  assert(g.range(lo, hi, 1) && lo < 23 && hi > 27);
+}
+
+static void sensor_graph_late_history() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("1/line///");
+  g.update(0, 41);
+  g.update(g.period(), 42);
+  bool changed = false;
+  // The last field has aged out. Validate the whole payload before writing.
+  const auto csv = std::string("39,38") + std::string(58, ',');
+  assert(!g.merge_history(csv + "bad", changed, 1) && !changed && g.used == 1);
+  assert(g.merge_history(csv + "99", changed, 1) && changed && g.used == 3);
+  assert(g.live == 42 && g.point(1) == 41 && g.point(2) == 39 && g.point(3) == 38);
+  assert(g.merge_history(csv + "99", changed, 1) && !changed);
+  assert(!g.merge_history(csv, changed, g.intervals()) && !changed);
+  g = {};
+  g.settings = parse_sensor_graph("1/line///");
+  g.update(0, NAN);
+  assert(g.merge_history(csv, changed, 1) && changed && std::isnan(g.point(1)));
+  assert(g.point(2) == 39 && g.point(3) == 38);
+}
+
+static void sensor_graph_steady_readings() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("6/line///");
+  g.update(0, 23);
+  std::string csv = "2.3e1";
+  for (unsigned i = 1; i < g.intervals(); ++i) csv += ",2.3e1";
+  const auto before = allocations;
+  bool changed = false;
+  assert(g.merge_history(csv, changed) && changed);
+  for (unsigned i = 1; i <= 100; ++i) {
+    assert(!g.update(i * g.period(), 23));
+    assert(g.merge_history(csv, changed) && !changed);
+  }
+  assert(allocations == before && g.used == 72 && g.point(72) == 23 && g.start == 100 * g.period());
+  assert(g.update(101 * g.period(), 24) && g.point(1) == 23);
+  assert(g.update(102 * g.period(), 24) && g.point(1) == 24 && g.point(2) == 23);
+  // A gap between equal readings still interrupts a steady line.
+  assert(g.update(104 * g.period(), 24) && std::isnan(g.point(1)) && g.point(2) == 24);
+  for (const auto* invalid : {" 1", "0x1", "1.2.3", "1e99", "12345678901234567890"})
+    assert(!g.merge_history(invalid + std::string(71, ','), changed) && !changed && std::isnan(g.point(1)));
+
+  // Constant large sensor readings must still produce a drawable range.
+  for (const float value : {std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest()}) {
+    g = {};
+    g.settings = parse_sensor_graph("1/line///");
+    g.update(0, value);
+    double lo, hi;
+    assert(g.range(lo, hi, 2) && std::isfinite(lo) && std::isfinite(hi) && lo < value && hi > value);
+  }
+}
+
 int main() {
+  sensor_graph_history();
+  sensor_graph_unavailable();
+  sensor_graph_late_history();
+  sensor_graph_steady_readings();
   supporting_option_lookup();
   display_text();
   temperature_colors();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl.h"
+#include "fan_speed_step.h"
 #include "lvgl_object_flags.h"
 
 #include <algorithm>
@@ -26,6 +27,7 @@
 #include "light_temperature_color.h"
 #include "light_slider_feedback.h"
 #include "button_grid_card_sublabel.h"
+#include "sensor_graph_draw.h"
 #include "page_basic_card.h"
 #include "page_cover_art_frame.h"
 #include "page_cover_art_view.h"
@@ -514,6 +516,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     discard_prepared();
     if (!initialized_ || count != Slots) return false;
     TextCounter strings;
+    size_t graph_count = 0;
     size_t summary_count = 0;
     bool has_weather = false, has_forecast = false, has_wind = false, has_cleaning = false, has_alarm = false;
     size_t forecast_frames = 0, numeric_sublabel_capacity = 0;
@@ -525,7 +528,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       label_capacity=std::max(label_capacity,store.string(p->order).size()+1);
       for(CardId card=p->first_card;card<p->first_card+p->card_count;++card) {
         BasicCardDefinition view;
-        if (!prepare_basic_card(store, card, view, &strings, relay_)) return false;
+        GraphSettings graph;
+        if (!prepare_basic_card(store, card, view, &strings, relay_, &graph)) return false;
+        if (graph.hours) ++graph_count;
         if (view.confirmation && !actions_.confirmation) return false;
         if (view.kind == BasicCardKind::WIFI_QR) {
           if (!actions_.wifi_qr || !actions_.bound) return false;
@@ -805,6 +810,13 @@ class PageBasicLvglPort final:public PageRendererPort {
       if(padding>SIZE_MAX-bytes||forecast_frames>(SIZE_MAX-bytes-padding)/sizeof(PageForecastFrame))return false;
       frame_offset=bytes+padding;bytes=frame_offset+forecast_frames*sizeof(PageForecastFrame);
     }
+    size_t graph_offset = 0;
+    if (graph_count) {
+      const size_t pad = (alignof(SensorGraph) - bytes % alignof(SensorGraph)) % alignof(SensorGraph);
+      if (pad > SIZE_MAX - bytes || graph_count > (SIZE_MAX - bytes - pad) / sizeof(SensorGraph)) return false;
+      graph_offset = bytes + pad;
+      bytes = graph_offset + graph_count * sizeof(SensorGraph);
+    }
     void *memory=allocator_.allocate(bytes);if(memory==nullptr)return false;
     staged_={memory,bytes,label_capacity,unit_capacity,stride,store.card_count()};staged_.number_capacity=number_capacity;
     staged_.numeric_sublabel_capacity = numeric_sublabel_capacity;
@@ -853,17 +865,38 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     std::memset(static_cast<char *>(memory)+records,0,Slots*stride);
     memory_.peak_bytes=std::max(memory_.peak_bytes,active_.bytes+bytes);
+    if (graph_count)
+      staged_.graphs = reinterpret_cast<SensorGraph*>(static_cast<char*>(memory) + graph_offset);
     TextWriter writer(static_cast<char *>(memory)+text_end,strings.bytes);
     for(CardId card=0;card<store.card_count();++card)new(prepared(staged_)+card) Prepared{};
     for(PageId page=0;page<store.page_count();++page) {
       const auto *p=store.page(page);if(!p->navigable)continue;
       for(CardId card=p->first_card;card<p->first_card+p->card_count;++card) {
         auto& view = prepared(staged_)[card];
-        if (!prepare_basic_card(store, card, view.definition, &writer, relay_)) {
+        GraphSettings settings;
+        if (!prepare_basic_card(store, card, view.definition, &writer, relay_, &settings)) {
           discard_prepared();
           return false;
         }
         const auto &d=view.definition;
+        if (d.kind == BasicCardKind::NUMBER) {
+          view.graph = nullptr;
+          if (settings.hours) {
+            auto* graph = new (staged_.graphs + staged_.graph_count) SensorGraph{};
+            graph->card = card;
+            graph->settings = settings;
+            // A single History reply serves every style and page for this series.
+            for (size_t i = 0; i < staged_.graph_count; ++i) {
+              const auto& other = staged_.graphs[i];
+              if (other.settings.hours == settings.hours && prepared(staged_)[other.card].definition.sensor == d.sensor) {
+                graph->shared_request = true;
+                break;
+              }
+            }
+            ++staged_.graph_count;
+            view.graph = graph;
+          }
+        }
         // These cards reuse the icon label for text.
         if (d.kind == BasicCardKind::CLOCK || d.kind == BasicCardKind::CALENDAR ||
             d.kind == BasicCardKind::TIMER ||
@@ -922,6 +955,13 @@ class PageBasicLvglPort final:public PageRendererPort {
   void discard_prepared()override{release(staged_);}
   void activate_prepared(const PageStore &store)override {
     if(!staged_.arena)return;
+    // Rotation and theme changes rebuild the view over the same immutable
+    // store. Keep local history and the request schedule, even without HA.
+    if (active_.graph_count && active_.graph_count == staged_.graph_count &&
+        store_.generation() == store.generation() && store_.source_document() == store.source_document()) {
+      std::copy_n(active_.graphs, active_.graph_count, staged_.graphs);
+      staged_.sampling = active_.sampling;
+    }
     // PageRendererRuntime has invalidated/unbound old shells before this call.
     detach_text();release(active_);active_=staged_;staged_={};store_=store;
   }
@@ -980,6 +1020,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   void bind(size_t index,const PageStore &,const PageCellLayout &cell,PageBackStyleView back,PageBindingToken token)override {
     if(index>=Slots||!active_.arena||(!cell.back&&cell.card>=active_.cards))return;
     auto &s=shells_[index];const auto &w=widgets_[index];
+    s.active_child = NO_CARD;
     s.stacked_reading = false;
     s.bound_title = false;
     s.numeric_sublabel = false;
@@ -1221,25 +1262,9 @@ class PageBasicLvglPort final:public PageRendererPort {
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
       if(group_card(s))group_feedback(s,value);
       if (timer_card(s)) timer_feedback(s, value);
-      if(definition.folder_mode==BasicFolderMode::CHILDREN) {
-        for(size_t child=0;child<s.definition->summary_count&&!value.on;++child) {
-          const auto id=s.definition->summary[child];
-          const auto& child_definition = prepared(active_)[id].definition;
-          value.on =
-              child_definition.kind == BasicCardKind::LOCAL_RELAY && relay_
-                  ? relay_->on(token.configuration, child_definition.entity)
-                  : read_basic_indicator(
-                        {token.configuration, id},
-                        (child_definition.kind == BasicCardKind::ACCESS ||
-                         child_definition.kind == BasicCardKind::ALARM)
-                            ? child_definition.entity
-                            : basic_folder_child_indicator(store_, id),
-                        state_,
-                        child_definition.kind == BasicCardKind::TIMER ? BasicFolderMode::TIMER
-                        : child_definition.kind == BasicCardKind::CLEANING && child_definition.cleaning.mower
-                            ? BasicFolderMode::MOWER
-                            : BasicFolderMode::ENTITY);
-        }
+      if (definition.folder_mode == BasicFolderMode::CHILDREN) {
+        s.active_child = active_summary_child(s);
+        value.on = s.active_child != NO_CARD;
       }
       if(definition.kind==BasicCardKind::FOLDER&&definition.folder_mode==BasicFolderMode::NUMBER&&value.label.empty())value.label=theme_.folder_label;
       if(definition.kind==BasicCardKind::EMPTY&&value.label.empty())value.label=theme_.empty_label;
@@ -1624,6 +1649,91 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = -1;
     }
   }
+  // Request a bounded series through the companion, pacing cards to avoid an
+  // API burst. A missing companion costs no pending callbacks or retries per tick.
+  template<typename Platform> void request_graphs(Platform& platform) {
+    auto& a = active_;
+    if (!a.graph_count) return;
+    auto& timing = a.sampling;
+    const auto now = lv_tick_get();
+    // Checking for a subscribed HA client need not run on every display frame.
+    if (timing.history_poll && now - timing.history_poll < 500) return;
+    timing.history_poll = now;
+    const auto connection = platform.history_connection();
+    if (connection != timing.history_connection) {
+      timing.history_connection = connection;
+      timing.history_cursor = 0;
+      timing.history_tick = now;
+      timing.history_wait = 2500;
+    }
+    if (!connection || now - timing.history_tick < timing.history_wait) return;
+    timing.history_tick = now;
+    timing.history_wait = 1000;
+    auto& graph = a.graphs[timing.history_cursor];
+    const auto sensor = prepared(a)[graph.card].definition.sensor;
+    if (!platform.request_history(sensor, graph.settings.hours)) {
+      timing.history_wait = 5000;
+      return;
+    }
+    do {
+      ++timing.history_cursor;
+    } while (timing.history_cursor < a.graph_count && a.graphs[timing.history_cursor].shared_request);
+    if (timing.history_cursor == a.graph_count) {
+      timing.history_cursor = 0;
+      timing.history_wait = 300000;
+    }
+  }
+
+  bool merge_graphs(std::string_view sensor, int hours, std::string_view csv,
+                    uint32_t age_ms = 0, bool visible = true) {
+    if (!active_.graph_count) return false;
+    sample_graphs(visible);
+    bool accepted = false;
+    const auto now = lv_tick_get();
+    for (size_t i = 0; i < active_.graph_count; ++i) {
+      auto& graph = active_.graphs[i];
+      if (graph.settings.hours != hours || prepared(active_)[graph.card].definition.sensor != sensor) continue;
+      // A reply may straddle a sampling boundary. Preserve the newer local
+      // point whether or not the sampling loop has already advanced the ring.
+      const unsigned offset = graph.started && age_ms > now - graph.start ? 1 : 0;
+      bool changed;
+      if (!graph.merge_history(csv, changed, offset)) continue;
+      accepted = true;
+      if (changed && visible) invalidate_graph(graph);
+    }
+    return accepted;
+  }
+
+  void sample_graphs(bool visible) {
+    auto& a = active_;
+    if (!a.graph_count) return;
+    auto& timing = a.sampling;
+    const auto now = lv_tick_get();
+    const auto previous = timing.graph_revision;
+    const auto revision = state_.revision();
+    // All intervals are multiples of one minute, starting on the same tick.
+    // Advance quiet graphs from the cached endpoint without rereading HA.
+    constexpr uint32_t minute = 60000;
+    const bool first = !a.graphs[0].started;
+    if (first) timing.last_sample = now;
+    const uint32_t elapsed = now - timing.last_sample;
+    if (!first && elapsed < minute && revision == previous) return;
+    timing.last_sample += elapsed / minute * minute;
+    timing.graph_revision = revision;
+    for (size_t i = 0; i < a.graph_count; ++i) {
+      auto& graph = a.graphs[i];
+      const auto card = static_cast<CardId>(graph.card);
+      const ConfigurationHandle handle{store_.generation(), card};
+      float reading = graph.live;
+      if (first || (revision != previous && state_.changed_since(handle, previous))) {
+        const auto& d = prepared(a)[card].definition;
+        reading = sensor_graph_value(state_.read_attribute(handle, d.sensor, ""));
+      } else if (!graph.due(now)) {
+        continue;
+      }
+      if (graph.update(now, reading) && visible) invalidate_graph(graph);
+    }
+  }
   // Standalone renderers maintain their own producers. A native scene already
   // advances them before rendering, including while the display is suspended.
   void use_scene_maintenance() { scene_maintained_ = true; }
@@ -1728,17 +1838,10 @@ class PageBasicLvglPort final:public PageRendererPort {
         dirty_[shell.index] = true;
         continue;
       }
-      // Folder indicators read their descendants' HA channels and local relays.
       const bool relays = kinds & bit(Kind::LOCAL_RELAY);
-      if (state == seen_state_ && !relays) continue;
-      for (size_t child = 0; child < shell.definition->summary_count; ++child) {
-        const auto id = shell.definition->summary[child];
-        if ((relays && prepared(active_)[id].definition.kind == Kind::LOCAL_RELAY) ||
-            (state != seen_state_ && state_.changed_since({card.generation, id}, seen_state_))) {
-          dirty_[shell.index] = true;
-          break;
-        }
-      }
+      if (shell.definition->summary_count && (state != seen_state_ || relays) &&
+          summary_changed(shell, state != seen_state_, relays))
+        dirty_[shell.index] = true;
     }
     seen_theme_ = theme_.revision;
     seen_state_ = state;
@@ -1749,6 +1852,12 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
  private:
+  void invalidate_graph(const SensorGraph& graph) {
+    for (const auto& shell : shells_) {
+      if (shell.token.binding && shell.definition == &prepared(active_)[graph.card])
+        lv_obj_invalidate(widgets_[shell.index].button);
+    }
+  }
   bool shell_changed(size_t index) const override {
     return index < Slots && (dirty_[index] || progress_dirty_[index]);
   }
@@ -1802,9 +1911,10 @@ class PageBasicLvglPort final:public PageRendererPort {
   struct Prepared {
     BasicCardDefinition definition;
     const char *off{nullptr}, *on{nullptr};
-    // Folder summaries and access-command initial glyphs are mutually exclusive.
+    // Only one of a folder summary, access glyph or numeric history can apply.
     union {
       const CardId* summary{nullptr};
+      SensorGraph* graph;
       const char* access_initial;
     };
     uint16_t summary_count{0};
@@ -1827,6 +1937,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     PageForecastFrame* frames{nullptr};
     size_t frame_count{0}, number_capacity{48}, numeric_sublabel_capacity{0};
     CleaningGlyphs* cleaning{nullptr};
+    SensorGraph* graphs{nullptr};
+    size_t graph_count{};
+    struct {
+      uint32_t last_sample{};
+      uint64_t graph_revision{};
+      size_t history_cursor{};
+      uint32_t history_connection{}, history_poll{}, history_tick{}, history_wait{};
+    } sampling{};
     AlarmGlyphs* alarm{nullptr};
   };
   struct LabelLayout {
@@ -1884,7 +2002,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_coord_t sensor_x{0}, sensor_y{0}, sensor_width{0}, value_width{0};
     lv_coord_t unit_bottom_padding{0}, sensor_column_gap{0};
     lv_coord_t title_max_height{0}, value_max_height{0};
-    bool stacked_reading{false}, bound_title{false}, numeric_sublabel{false};
+    bool painted{false}, stacked_reading{false}, bound_title{false}, numeric_sublabel{false};
     lv_label_long_mode_t value_mode{LV_LABEL_LONG_WRAP};
     const lv_font_t *value_font{nullptr}, *unit_font{nullptr};
     size_t index{0};
@@ -1893,7 +2011,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     PageBackStyleView back;
     Prepared* definition{nullptr};
     char *label{nullptr}, *unit{nullptr}, *number{nullptr};
-    bool painted{false};
+    // One currently active descendant is sufficient to keep the folder lit.
+    mutable CardId active_child{NO_CARD};
     uint8_t fill_percent{0}, contrast_callbacks{0};
     bool forecast_callback{false}, slider_callback{false}, slider_guard_callback{false}, dragging{false};
     // A pointer press ends pending feedback before reusing its storage.
@@ -1929,6 +2048,42 @@ class PageBasicLvglPort final:public PageRendererPort {
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
+  bool summary_child_on(const Shell &shell, CardId id) const {
+    // Eligibility and inherited entities were resolved during preparation.
+    const auto &child = prepared(active_)[id].definition;
+    const auto generation = shell.token.configuration;
+    if (child.kind == BasicCardKind::LOCAL_RELAY)
+      return relay_ && relay_->on(generation, child.entity);
+    const auto mode = child.kind == BasicCardKind::TIMER ? BasicFolderMode::TIMER
+                    : child.kind == BasicCardKind::CLEANING && child.cleaning.mower ? BasicFolderMode::MOWER
+                    : BasicFolderMode::ENTITY;
+    const auto entity = basic_card_uses_sensor_state(child.kind) ? child.sensor : child.entity;
+    return read_basic_indicator({generation, id}, entity, state_, mode);
+  }
+  CardId active_summary_child(const Shell &shell, CardId exclude = NO_CARD) const {
+    for (size_t i = 0; i < shell.definition->summary_count; ++i) {
+      const auto id = shell.definition->summary[i];
+      if (id != exclude && summary_child_on(shell, id)) return id;
+    }
+    return NO_CARD;
+  }
+  bool summary_changed(const Shell &shell, bool reports, bool relays) const {
+    const auto changed = [&](CardId id) {
+      return prepared(active_)[id].definition.kind == BasicCardKind::LOCAL_RELAY
+          ? relays : reports && state_.changed_since({shell.token.configuration, id}, seen_state_);
+    };
+    if (shell.active_child != NO_CARD) {
+      if (!changed(shell.active_child) || summary_child_on(shell, shell.active_child)) return false;
+      // Other children may have turned on while the indicator was lit.
+      shell.active_child = active_summary_child(shell, shell.active_child);
+      return shell.active_child == NO_CARD;
+    }
+    for (size_t i = 0; i < shell.definition->summary_count; ++i) {
+      const auto id = shell.definition->summary[i];
+      if (changed(id) && summary_child_on(shell, id)) return true;
+    }
+    return false;
+  }
   static bool same(PageBindingToken a,PageBindingToken b){return a.binding!=0&&a.configuration==b.configuration&&a.binding==b.binding&&a.page==b.page&&a.card==b.card&&a.shell==b.shell&&a.back==b.back;}
   static Prepared *prepared(const Arena &arena){return static_cast<Prepared *>(arena.arena);}
   void release(Arena &arena){if(arena.arena)allocator_.release(arena.arena,arena.bytes);arena={};}
@@ -2506,9 +2661,16 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->paint_percent_feedback(*shell);
       return;
     }
-    const auto percent = lv_slider_get_value(port->widgets_[shell->index].slider);
+    const auto& definition = shell->definition->definition;
+    const ConfigurationHandle handle{origin.configuration, origin.card};
+    int percent = lv_slider_get_value(port->widgets_[shell->index].slider);
+    if (definition.percent_slider == PagePercentSliderKind::FAN) {
+      const auto step = port->state_.read_attribute(handle, definition.entity, "percentage_step");
+      if (step.status == PageEntityStatus::AVAILABLE)
+        percent = snap_fan_speed(percent, parse_fan_speed_step(step.value));
+    }
     if (percent < 0 || percent > 100 ||
-        !port->percent_slider_->preview({origin.configuration, origin.card}, static_cast<uint8_t>(percent))) {
+        !port->percent_slider_->preview(handle, static_cast<uint8_t>(percent))) {
       port->paint_percent_feedback(*shell);
       return;
     }
@@ -3269,6 +3431,32 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto *shell=static_cast<Shell *>(lv_event_get_user_data(event));auto *port=shell->port;
     if (port->stop_covered_input(event)) return;
     const auto code=lv_event_get_code(event);
+    if (code == LV_EVENT_DRAW_MAIN && shell->token.binding && shell->definition &&
+        shell->definition->definition.kind == BasicCardKind::NUMBER && shell->definition->graph) {
+      const auto& graph = *shell->definition->graph;
+      const auto& w = port->widgets_[shell->index];
+      lv_area_t box;
+      lv_obj_get_content_coords(w.button, &box);
+      // Live Reading places the icon above the plot and the digits under
+      // the title. Ordinary numeric cards place the digits at the top.
+      for (auto* child : {w.sensor_container, w.label, w.icon}) {
+        if (lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(child)) continue;
+        lv_area_t bounds;
+        lv_obj_get_coords(child, &bounds);
+        lv_obj_get_transformed_area(child, &bounds, LV_OBJ_POINT_TRANSFORM_FLAG_NONE);
+        if (child == (shell->stacked_reading ? w.icon : w.sensor_container))
+          box.y1 = std::max(box.y1, bounds.y2 + 2);
+        else
+          box.y2 = std::min(box.y2, bounds.y1 - 2);
+      }
+      const auto& theme = port->theme_;
+      const auto text = lv_obj_get_style_text_color(w.value, LV_PART_MAIN);
+      const auto ink = graph.settings.color == UINT32_MAX ? text :
+          lv_color_hex(correct_display_color(graph.settings.color, theme.red_percent, theme.green_percent, theme.blue_percent));
+      const auto* font = shell->cell.row_span >= 2 && shell->cell.column_span >= 2 ? theme.forecast_small_font : nullptr;
+      draw_sensor_graph(lv_event_get_layer(event), graph, box, shell->definition->definition.precision, font, text, ink);
+      return;
+    }
     if (code == LV_EVENT_CHILD_CHANGED) {
       const auto& w = port->widgets_[shell->index];
       const auto* child = lv_event_get_param(event);

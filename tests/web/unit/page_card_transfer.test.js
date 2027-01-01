@@ -238,6 +238,39 @@ for (const profile of [{ slots: 6, columns: 2 }, layout, { slots: 15, columns: 3
   });
 }
 
+test("a saved 4×1 Back button retains its position, label and colour after reload and Copy Code", () => {
+  const columns = 5;
+  const slots = 15;
+  const grid = [0, -2, -1, -1, -1, 1, -1, -1, -1, 0, ...Array(5).fill(0)];
+  const sizes = { [-2]: model.CARD_SIZE_FOUR_WIDE, 1: model.CARD_SIZE_FOUR_WIDE };
+  const order = model.serializeSubpageGrid(grid, sizes, "Return Home", "ABCDEF");
+  const reloaded = parsed(`~${order.join(",")}|sensor,,Warning`);
+
+  assert.equal(reloaded.backLabel, "Return Home");
+  assert.equal(reloaded.backColor, "ABCDEF");
+  assert.deepEqual(comparable(model.buildSubpageGrid(reloaded, slots, columns)), { grid, sizes });
+
+  const subpage = model.structuredSubpageFromParsed(reloaded);
+  const entry = { ...model.emptyCardConfig(), type: "subpage", size: model.CARD_SIZE_FOUR_WIDE, subpage };
+  const code = codes.createCardTransferCode({ device: "panel-a", firmware: "test" }, [entry]);
+  assert.deepEqual(comparable(codes.parseCardTransferCode(code).cards), comparable([entry]));
+  assert.deepEqual(comparable(subpage.order), ["", "Bf", "", "", "", "1f"]);
+});
+
+test("Copy Code round-trips a 5x1 sensor on a subpage", () => {
+  const subpage = model.structuredSubpageFromParsed(parsed("~B,,,,,1u|sensor,sensor.warning,Warning"));
+  const entry = { ...model.emptyCardConfig(), label: "Weather warnings", type: "subpage", size: 1, subpage };
+  const source = { device: "guition-esp32-p4-jc1060p470-v3", firmware: "v2.19.3" };
+
+  const code = codes.createCardTransferCode(source, [entry]);
+  const envelope = codes.parseCardTransferCode(code);
+
+  assert.equal(envelope.version, 1);
+  assert.deepEqual(comparable(envelope.cards), comparable([entry]));
+  assert.deepEqual(comparable(envelope.cards[0].subpage.order), ["B", "", "", "", "", "1u"]);
+  assert.equal(envelope.cards[0].subpage.buttons[0].type, "sensor");
+});
+
 test("flat card codes stay version one while nested trees require version two", () => {
   const document = source(), captured = transfer.capturePageCards(document, 0, [1], layout).entries[0];
   const flat = { ...model.emptyCardConfig(), entity: "light.flat", label: "Flat", size: 1 };

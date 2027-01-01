@@ -1385,13 +1385,17 @@ target_include_directories(page_artwork_requests_test PRIVATE stubs/owned_artwor
   ../../components/espcontrol ../../components/artwork_image)
 add_test(NAME page_artwork_requests_test COMMAND page_artwork_requests_test)
 
-add_executable(page_cover_art_runtime_test page_cover_art_runtime_test.cpp
-  ../../components/espcontrol/page_entity_state_runtime.cpp ../../components/espcontrol/page_card_dependencies.cpp
-  ../../components/espcontrol/page_media_state_runtime.cpp ../../components/espcontrol/page_store.cpp)
-target_compile_features(page_cover_art_runtime_test PRIVATE cxx_std_17)
-target_compile_options(page_cover_art_runtime_test PRIVATE -Wall -Wextra -Werror -fno-rtti -UNDEBUG)
-target_include_directories(page_cover_art_runtime_test PRIVATE stubs ../../components/espcontrol)
-add_test(NAME page_cover_art_runtime_test COMMAND page_cover_art_runtime_test)
+foreach(target page_cover_art_runtime_test page_next_cover_runtime_test)
+  add_executable(${target} page_cover_art_runtime_test.cpp
+    ../../components/espcontrol/page_entity_state_runtime.cpp ../../components/espcontrol/page_card_dependencies.cpp
+    ../../components/espcontrol/page_media_state_runtime.cpp ../../components/espcontrol/page_store.cpp)
+  target_compile_features(${target} PRIVATE cxx_std_17)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -fno-rtti -UNDEBUG)
+  target_include_directories(${target} PRIVATE stubs ../../components/espcontrol)
+  add_test(NAME ${target} COMMAND ${target})
+endforeach()
+target_compile_definitions(page_next_cover_runtime_test PRIVATE USE_ESPCONTROL_NEXT_COVER)
+target_include_directories(page_next_cover_runtime_test PRIVATE stubs/owned_artwork ../../components/artwork_image)
 
 add_executable(page_modal_image_runtime_test page_modal_image_runtime_test.cpp
   ../../components/espcontrol/page_modal_runtime.cpp ../../components/espcontrol/page_store.cpp)
@@ -1536,6 +1540,8 @@ add_test(NAME camera_expanded_image_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/camera_expanded_image_test.py ${CMAKE_CXX_COMPILER})
 add_test(NAME p4_jpeg_memory_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/p4_jpeg_memory_test.py ${CMAKE_CXX_COMPILER})
+add_test(NAME next_cover_test COMMAND
+  ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/next_cover_test.py ${CMAKE_CXX_COMPILER})
 add_test(NAME artwork_release_memory_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/artwork_release_memory_test.py ${CMAKE_CXX_COMPILER})
 
@@ -2003,6 +2009,8 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   target_include_directories(page_basic_lvgl_port_test PRIVATE stubs ../../components/espcontrol ${CMAKE_CURRENT_BINARY_DIR})
   target_link_libraries(page_basic_lvgl_port_test PRIVATE lvgl::lvgl)
   add_test(NAME page_basic_lvgl_port_test COMMAND page_basic_lvgl_port_test)
+  add_test(NAME page_sensor_graph_test COMMAND ${CMAKE_COMMAND} -E env
+    ESPCONTROL_TEST_FAMILY=sensor_graph $<TARGET_FILE:page_basic_lvgl_port_test>)
   add_test(NAME page_nested_folder_lvgl_test COMMAND ${CMAKE_COMMAND} -E env
     ESPCONTROL_TEST_FAMILY=nested_folders $<TARGET_FILE:page_basic_lvgl_port_test>)
   add_executable(page_cover_art_frame_test page_cover_art_frame_test.cpp)

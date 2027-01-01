@@ -1328,6 +1328,13 @@ script:
                          id(cover_art_runtime).refresh_needed ? "true" : "false");
                 id(cover_art_runtime).effective_download_url =
                     id(cover_art_downloaded_image)->request_update_url(id(cover_art_runtime).effective_download_url);
+                #ifdef USE_ESPCONTROL_NEXT_COVER
+                auto *cover = id(cover_art_downloaded_image);
+                if (!id(cover_art_runtime).effective_download_url.empty())
+                  cover->arm_cover_ticket(cover->cover_ticket(id(cover_art_active_media_player_entity),
+                      id(cover_art_content_fingerprint), cover->get_fixed_width(), cover->get_fixed_height(),
+                      cover->get_resize_mode() == esphome::artwork_image::ImageResizeMode::COVER));
+                #endif
                 if (id(cover_art_runtime).effective_download_url.empty()) {
                   id(cover_art_runtime).active_download_source_url.clear();
                 }
@@ -1335,7 +1342,15 @@ script:
   - id: cover_art_deferred_download
     mode: restart
     then:
-      - delay: !lambda 'return espcontrol::cover_art::DEFERRED_DOWNLOAD_MS;'
+      - delay: !lambda |-
+          #ifdef USE_ESPCONTROL_NEXT_COVER
+          // Keep the transition checks on the next loop, without waiting
+          // for companion metadata when the matching pixels are ready.
+          if (id(cover_art_downloaded_image)->prepared_cover_matches(
+                  id(cover_art_active_media_player_entity), id(cover_art_content_fingerprint)))
+            return uint32_t{1};
+          #endif
+          return espcontrol::cover_art::DEFERRED_DOWNLOAD_MS;
       - if:
           condition:
             lambda: |-
@@ -2153,6 +2168,16 @@ script:
                   id(cover_art_attribute_conditions_match),
                   id(cover_art_hide_external_input_enabled).state,
                   id(cover_art_external_input_active))) return;
+          #ifdef USE_ESPCONTROL_NEXT_COVER
+          // Returning from a card can reuse the current screensaver image
+          // without a download. Retarget the next cover to this view too.
+          if (id(cover_art_runtime).current_image_loaded() && !id(cover_art_runtime).refresh_needed) {
+            auto *cover = id(cover_art_downloaded_image);
+            cover->cover_ticket(cover_entity, id(cover_art_content_fingerprint),
+                cover->get_fixed_width(), cover->get_fixed_height(),
+                cover->get_resize_mode() == esphome::artwork_image::ImageResizeMode::COVER);
+          }
+          #endif
           // request_artwork already selects cached candidates when present.
           id(cover_art_request_artwork).execute();
           id(cover_art_prepare_download).execute();
@@ -2320,7 +2345,11 @@ script:
       # A missing media_title produces no subscription callback. Expire the
       # transition marker so the next real title change is handled normally.
       - delay: 2s
-      - lambda: 'id(cover_art_title_awaiting_refresh) = false;'
+      - lambda: |-
+          id(cover_art_title_awaiting_refresh) = false;
+          #ifdef USE_ESPCONTROL_NEXT_COVER
+          id(cover_art_runtime).restoring_fields = 0;
+          #endif
 
   - id: cover_art_apply_external_input_policy
     mode: restart
@@ -2746,6 +2775,9 @@ script:
                 next_fingerprint, next_kind);
               if (espcontrol::media::should_replace_media_metadata_identity(next)) {
                 id(cover_art_content_fingerprint) = next_fingerprint;
+                #ifdef USE_ESPCONTROL_NEXT_COVER
+                esphome::artwork_image::ArtworkImage::observe_cover_track(cover_entity, next_fingerprint);
+                #endif
                 id(cover_art_content_kind) = static_cast<uint8_t>(next_kind);
               }
               if (!decision.item_changed) return;
@@ -2756,6 +2788,9 @@ script:
               id(cover_art_title).clear();
               id(cover_art_artist).clear();
               id(cover_art_album).clear();
+              #ifdef USE_ESPCONTROL_NEXT_COVER
+              id(cover_art_runtime).expect_track_metadata();
+              #endif
               id(cover_art_refresh_media_metadata).execute();
               mark_artwork_refresh_needed();
               id(cover_art_sync_track_text).execute();
@@ -2873,11 +2908,17 @@ script:
               }
               id(cover_art_title_awaiting_refresh) = false;
               id(cover_art_title) = next;
-              mark_artwork_refresh_needed();
+              bool refresh_artwork = true;
+              #ifdef USE_ESPCONTROL_NEXT_COVER
+              refresh_artwork = id(cover_art_runtime).metadata_needs_refresh(
+                  espcontrol::cover_art::RuntimeState::TITLE,
+                  id(cover_art_downloaded_image)->just_applied_cover(id(cover_art_content_fingerprint)));
+              #endif
+              if (refresh_artwork) mark_artwork_refresh_needed();
               id(cover_art_sync_track_text).execute();
               if (id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART)) {
                 id(cover_art_show_track_overlay).execute();
-                id(cover_art_request_artwork).execute();
+                if (refresh_artwork) id(cover_art_request_artwork).execute();
               } else {
                 ESP_LOGI("cover_art", "Track title changed while inactive (%u chars); deferring download",
                          (unsigned) next.size());
@@ -2905,11 +2946,17 @@ script:
               if (next == "unknown" || next == "unavailable") next.clear();
               if (next == id(cover_art_artist)) return;
               id(cover_art_artist) = next;
-              mark_artwork_refresh_needed();
+              bool refresh_artwork = true;
+              #ifdef USE_ESPCONTROL_NEXT_COVER
+              refresh_artwork = id(cover_art_runtime).metadata_needs_refresh(
+                  espcontrol::cover_art::RuntimeState::ARTIST,
+                  id(cover_art_downloaded_image)->just_applied_cover(id(cover_art_content_fingerprint)));
+              #endif
+              if (refresh_artwork) mark_artwork_refresh_needed();
               id(cover_art_sync_track_text).execute();
               if (id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART)) {
                 id(cover_art_show_track_overlay).execute();
-                id(cover_art_request_artwork).execute();
+                if (refresh_artwork) id(cover_art_request_artwork).execute();
               } else {
                 ESP_LOGI("cover_art", "Track artist changed while inactive (%u chars); deferring download",
                          (unsigned) next.size());
@@ -2934,10 +2981,16 @@ script:
               if (next == "unknown" || next == "unavailable") next.clear();
               if (next == id(cover_art_album)) return;
               id(cover_art_album) = next;
-              mark_artwork_refresh_needed();
+              bool refresh_artwork = true;
+              #ifdef USE_ESPCONTROL_NEXT_COVER
+              refresh_artwork = id(cover_art_runtime).metadata_needs_refresh(
+                  espcontrol::cover_art::RuntimeState::ALBUM,
+                  id(cover_art_downloaded_image)->just_applied_cover(id(cover_art_content_fingerprint)));
+              #endif
+              if (refresh_artwork) mark_artwork_refresh_needed();
               id(cover_art_sync_track_text).execute();
               if (id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART)) {
-                id(cover_art_request_artwork).execute();
+                if (refresh_artwork) id(cover_art_request_artwork).execute();
               } else {
                 ESP_LOGI("cover_art", "Album changed while inactive (%u chars); deferring download",
                          (unsigned) next.size());

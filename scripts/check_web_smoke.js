@@ -110,6 +110,11 @@ assert(
   "non-camera card size menus do not expose camera-only shapes"
 );
 assert.deepStrictEqual(
+  plain(hooks.cardSizeMenuOptions({ type: "sensor" })).filter((option) => [6, 12, 13].includes(option.size)).map((option) => option.size),
+  [6, 13, 12],
+  "the 7-inch sensor resize options include 4×1 between 3×1 and 5×1"
+);
+assert.deepStrictEqual(
   plain(hooks.normalizeGridOrderForLayoutChange("1l", 15, 5, 3)),
   { order: "1", persistedOrder: "1", sizes: {} },
   "rotating a 7-inch 4x3 card to the three-column layout persists its safe single-card size"
@@ -1420,7 +1425,7 @@ assert(subpagePresencePreview.labelHtml.includes("mdi-chevron-right"), "presence
   ["alarm", "alarm_control_panel.home", "mdi-shield-home", "Alarm"],
   ["vacuum", "vacuum.downstairs", "mdi-robot-vacuum", "Vacuum"],
   ["lawn_mower", "lawn_mower.backyard", "mdi-robot-mower", "Lawn Mower"],
-  ["weather", "weather.home", "mdi-weather-partly-cloudy", "Weather"],
+  ["weather", "weather.home", "mdi-weather-cloudy", "Cloudy"],
 ].forEach(([kind, entity, iconClass, label]) => {
   const preview = hooks.buttonTypePreviewFor("subpage", {
     entity,
@@ -1434,6 +1439,9 @@ assert(subpagePresencePreview.labelHtml.includes("mdi-chevron-right"), "presence
 });
 
 assert(hooks.buttonTypePickerKeysFor(false).includes("lawn_mower"), "lawn mower cards are available in the main picker");
+assert.deepStrictEqual(plain(hooks.buttonTypePickerKeysFor(true)),
+  plain(hooks.buttonTypePickerKeysFor(false)).filter(key => key !== "subpage"),
+  "subpages offer every home card except a further subpage");
 assert(hooks.buttonTypePickerKeysFor(true).includes("lawn_mower"), "lawn mower cards are available in subpages");
 assert.deepStrictEqual(plain(hooks.buttonTypeDefaultConfig("lawn_mower")), {
   entity: "",
