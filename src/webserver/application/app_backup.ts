@@ -418,6 +418,8 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     throw new Error("Update the device firmware before restoring a clock bar with a Date element.");
                 if (restoredClockBar?.items.some(item => item.dateParts !== undefined) && !controllers.clockBar.supportsDateParts())
                     throw new Error("Update the device firmware before restoring custom Clock Bar date details.");
+                if (restoredClockBar?.items.some(item => item.dateParts?.includes("weekday")) && !controllers.clockBar.supportsDateWeekday())
+                    throw new Error("Update the device firmware before restoring a Clock Bar date with Weekday.");
                 const restoredName = await controllers.identity?.chooseRestoreName(data);
                 if (restoredName === null) return;
                 async function applyBackupRestorePlan(this: any, plannedImport: any) {
