@@ -126,9 +126,16 @@ inline std::string weather_daily_grid_conditions(const WeatherDailyModal &ui,
   std::string precipitation;
   if (std::isfinite(day.rain_probability)) precipitation = weather_daily_modal_number(day.rain_probability, true);
   if (std::isfinite(day.precipitation)) {
-    if (!precipitation.empty()) precipitation += " / ";
-    precipitation += weather_daily_modal_number(day.precipitation);
-    if (forecast.precipitation_unit[0]) precipitation += " " + std::string(forecast.precipitation_unit);
+    auto amount = weather_daily_modal_number(day.precipitation);
+    if (forecast.precipitation_unit[0]) amount += " " + std::string(forecast.precipitation_unit);
+    if (precipitation.empty()) {
+      precipitation = std::move(amount);
+    } else {
+      precipitation += " " + amount;
+      lv_point_t measured;
+      lv_text_get_size(&measured, precipitation.c_str(), ui.temperature_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      if (measured.x > width) precipitation = std::move(amount);
+    }
   }
   if (std::isfinite(day.wind)) {
     auto value = weather_daily_modal_number(day.wind);

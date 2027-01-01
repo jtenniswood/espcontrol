@@ -340,6 +340,13 @@ void test_weather_modal() {
     assert(lv_obj_get_y(grid.columns[3].button) > lv_obj_get_y(grid.columns[0].button));
     assert(lv_obj_get_x(grid.columns[0].button) == lv_obj_get_x(grid.columns[3].button));
     assert(std::string(lv_label_get_text(grid.columns[0].high)).find("20°/10°") != std::string::npos);
+    auto wet_day = grid.source->forecast.days[0];
+    wet_day.rain_probability = 100;
+    wet_day.precipitation = 6.1f;
+    assert(weather_daily_grid_conditions(grid, wet_day, 120).find("100% 6.1 mm") != std::string::npos);
+    const auto narrow_conditions = weather_daily_grid_conditions(grid, wet_day, 50);
+    assert(narrow_conditions.find("100%") == std::string::npos &&
+           narrow_conditions.find("6.1 mm") != std::string::npos);
     click(close_button);
     modal.loop();
     assert(!grid.overlay && arena.live.size() == baseline && lv_live_bytes == lv_baseline);
