@@ -2056,7 +2056,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto mode = child.kind == BasicCardKind::TIMER ? BasicFolderMode::TIMER
                     : child.kind == BasicCardKind::CLEANING && child.cleaning.mower ? BasicFolderMode::MOWER
                     : BasicFolderMode::ENTITY;
-    return read_basic_indicator({generation, id}, child.entity, state_, mode);
+    const auto entity = basic_card_uses_sensor_state(child.kind) ? child.sensor : child.entity;
+    return read_basic_indicator({generation, id}, entity, state_, mode);
   }
   CardId active_summary_child(const Shell &shell, CardId exclude = NO_CARD) const {
     for (size_t i = 0; i < shell.definition->summary_count; ++i) {

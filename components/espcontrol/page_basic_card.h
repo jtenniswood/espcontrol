@@ -72,6 +72,12 @@ enum class BasicCardKind : uint8_t {
   WIFI_QR,
   SCREEN_LOCK
 };
+inline bool basic_card_uses_sensor_state(BasicCardKind kind) {
+  return kind == BasicCardKind::STATUS || kind == BasicCardKind::NUMBER ||
+         kind == BasicCardKind::ICON || kind == BasicCardKind::TEXT ||
+         kind == BasicCardKind::DURATION;
+}
+
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
 enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT, STATUS, ALARM, POSITION, PREVIEW };
 enum class BasicAccessKind : uint8_t { GARAGE, GATE, LOCK };

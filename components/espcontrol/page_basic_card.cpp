@@ -737,9 +737,10 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
 std::string_view basic_folder_child_indicator(const PageStore &store,CardId id) {
   const auto *card=store.card(id);if(!card)return {};
   const auto type=store.field(*card,CardField::TYPE);
-  // The currently ported children which contributed to the old indicator.
-  // Sensors never contributed. Extend this policy when other drivers port their
-  // indicator semantics (mower/local controls use different predicates).
+  if (type == "sensor" || type == "door_window" || type == "presence") {
+    const auto sensor = store.field(*card, CardField::SENSOR);
+    return sensor.substr(0, 14) == "binary_sensor." ? sensor : std::string_view{};
+  }
   if (PagePercentSliderRuntime::classify(store, id) != PagePercentSliderKind::NONE ||
       PageNumberSliderRuntime::supported(store,id))
     return store.field(*card, CardField::ENTITY);
@@ -1602,7 +1603,7 @@ static BasicCardState read_basic_card_base(
   const bool folder_number=card.folder_mode==BasicFolderMode::NUMBER,folder_text=card.folder_mode==BasicFolderMode::TEXT;
   const bool action=card.kind==BasicCardKind::ACTION;
   const bool action_number=action&&card.action_display==BasicActionDisplay::NUMBER;
-  const bool sensor=action||card.kind==BasicCardKind::STATUS||folder_number||folder_text||card.kind==BasicCardKind::NUMBER||card.kind==BasicCardKind::ICON||card.kind==BasicCardKind::TEXT||card.kind==BasicCardKind::DURATION;
+  const bool sensor = action || folder_number || folder_text || basic_card_uses_sensor_state(card.kind);
   const auto source=sensor?card.sensor:card.kind==BasicCardKind::FOLDER&&card.folder_mode==BasicFolderMode::NONE?std::string_view{}:card.entity;
   const auto primary=action?(card.active_color?state.dependency(handle,0):PageEntityValue{}):find(state,handle,source);
   result.on=available(primary)&&on(primary.value);
