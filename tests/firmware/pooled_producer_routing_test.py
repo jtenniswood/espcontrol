@@ -91,7 +91,7 @@ int main(){
  assert(!espcontrol::pooled_application_selected());
 #endif
  Navigation nav;espcontrol::application_scene_navigation()=&nav;
- espcontrol::calendar_state_events()={&nav,[](void*,bool,int,int){++dates;},[](void*,bool,int,int,int,int,bool){++times;}};
+ espcontrol::calendar_state_events()={&nav,[](void*,bool,int,int,int){++dates;},[](void*,bool,int,int,int,int,bool){++times;}};
  espcontrol::timezone_state_events()={&nav,[](void*,bool,time_t,std::string_view,bool){++zones;return true;}};
  update_calendar_cards(true,19,8);update_calendar_cards_time(true,19,8,10,35,true);update_timezone_cards(true,1234,"UTC",true);
  assert(dates==1&&times==1&&zones==1);
@@ -125,7 +125,7 @@ variants=[('standalone','',body,True),('forecast-disabled-native','ESPCONTROL_UI
 for flag,slots in flags:variants.append((flag.removeprefix('ESPCONTROL_UI_PROFILE_').lower(),flag,body,True))
 mutations={
  'missing-temperature-return':body.replace('      scene->refresh_temperature_unit(display_temperature_uses_fahrenheit());\n    return;','      scene->refresh_temperature_unit(display_temperature_uses_fahrenheit());'),
- 'missing-date-event':body.replace('  if (events.date) events.date(events.owner, valid, day, month);','  (void) events;'),
+ 'missing-date-event':body.replace('  if (events.date) events.date(events.owner, valid, day, month, state.weekday);','  (void) events;'),
  'missing-forecast-forwarding':body.replace('if (auto *scene = espcontrol::application_scene_navigation()) scene->refresh_weather_forecasts();','(void) espcontrol::application_scene_navigation();')}
 for name,text in mutations.items():assert text!=body;variants.append((name,'ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040',text,False))
 rows=[]

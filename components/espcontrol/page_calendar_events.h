@@ -19,7 +19,7 @@ class PageCalendarEvents {
       return false;
     const auto& state = calendar_date_state();
     if (!runtime_.seed({state.date_valid, state.day, state.month, state.time_valid, state.hour, state.minute,
-                        state.use_12h}))
+                        state.use_12h, state.weekday}))
       return false;
     if (!runtime_.attach_publisher(this, publish)) return false;
     events = {this, date, time};
@@ -31,12 +31,12 @@ class PageCalendarEvents {
   }
 
  private:
-  static void date(void* owner, bool valid, int day, int month) {
+  static void date(void* owner, bool valid, int day, int month, int weekday) {
     auto& runtime = static_cast<PageCalendarEvents*>(owner)->runtime_;
     // The clock's invalid-date fallback is conditional on the active global date.
     // A redundant invalidation must not erase a valid candidate HA date.
     if (!valid && !runtime.state().date_valid) return;
-    runtime.date(valid, day, month);
+    runtime.date(valid, day, month, weekday);
   }
   static void time(void* owner, bool valid, int day, int month, int hour, int minute, bool use_12h) {
     static_cast<PageCalendarEvents*>(owner)->runtime_.time(valid, day, month, hour, minute, use_12h);
@@ -48,6 +48,7 @@ class PageCalendarEvents {
     current.date_valid = state.date_valid;
     current.day = state.day;
     current.month = state.month;
+    current.weekday = state.weekday;
     current.time_valid = state.time_valid;
     current.hour = state.hour;
     current.minute = state.minute;

@@ -17,6 +17,7 @@ export interface ConfigPersistenceFeature {
     buttonConfigByteLimit(): number;
     supportsSensorColorRules(): boolean;
     supportsExtendedSensorColorRules(): boolean;
+    supportsCalendarWeekday(): boolean;
     supportsActionColorRules(): boolean;
     writableNavigationDepth(): number;
     subpageConfigFits(value: string): boolean;
@@ -210,6 +211,7 @@ export function createConfigPersistenceFeature(
         buttonConfigByteLimit,
         supportsSensorColorRules: () => nativePanelConfig?.supportsSensorColorRules() ?? false,
         supportsExtendedSensorColorRules: () => nativePanelConfig?.supportsExtendedSensorColorRules() ?? false,
+        supportsCalendarWeekday: () => nativePanelConfig?.supportsCalendarWeekday() ?? false,
         supportsActionColorRules: () => nativePanelConfig?.supportsActionColorRules() ?? false,
         writableNavigationDepth: () => nativePanelConfig?.writableNavigationDepth() ?? 1,
         subpageConfigFits,

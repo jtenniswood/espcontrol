@@ -9,6 +9,7 @@ struct PageCalendarState {
   bool time_valid{false};
   int hour{0}, minute{0};
   bool use_12h{false};
+  int weekday{0};
 };
 struct PageCalendarMemory {
   size_t fixed_bytes{0}, active_sources{0}, staged_sources{0}, preparation_failures{0};
@@ -27,7 +28,7 @@ class PageCalendarRuntime final : public PageRuntimeResources, public PageEntity
   void activate_prepared(const PageStore&) override;
   void retire_active() override;
   void observed(uint32_t, std::string_view, std::string_view, std::string_view, bool) override;
-  void date(bool, int, int);
+  void date(bool, int, int, int weekday = 0);
   void time(bool, int, int, int, int, bool);
   bool seed(PageCalendarState);
   // Copy scalars synchronously; do not allocate, retain the argument or replace configuration here.
@@ -57,7 +58,7 @@ class PageCalendarRuntime final : public PageRuntimeResources, public PageEntity
   static bool equal(const PageCalendarState&, const PageCalendarState&);
   static bool source(const PageStore&, std::string_view);
   static size_t sources(const PageStore&);
-  static void apply_date(PageCalendarState&, bool, int, int);
+  static void apply_date(PageCalendarState&, bool, int, int, int);
   static void apply_time(PageCalendarState&, bool, int, int, int, int, bool);
   void publish();
   PageCalendarState base_;

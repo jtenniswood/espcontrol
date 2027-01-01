@@ -498,7 +498,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if (!out.clock.show_label) out.label = {};
   } else if (type == "calendar") {
     out.kind = BasicCardKind::CALENDAR;
-    out.calendar_time = precision == "datetime";
+    out.calendar = {precision == "datetime", cfg_option_token_present(options, "weekday")};
     out.sensor = {};
     out.label = {};
     out.unit = {};
@@ -995,7 +995,7 @@ static BasicCardState read_basic_card_base(
   }
   if (card.kind == BasicCardKind::CALENDAR) {
     const auto text = format_calendar_card(calendar ? calendar->read(handle) : PageCalendarState{},
-                                           card.calendar_time, translate);
+                                           card.calendar.time, translate, card.calendar.weekday);
     result.numeric = true;
     std::memcpy(result.number, text.value, sizeof(text.value));
     if (text.static_label)

@@ -1115,6 +1115,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "omitDefault": false
       },
       {
+        "name": "weekday",
+        "label": "Weekday",
+        "kind": "flag",
+        "omitDefault": true
+      },
+      {
         "name": "large_numbers",
         "label": "Large Clock",
         "kind": "flag",
@@ -1163,7 +1169,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "large_numbers"
+        "large_numbers",
+        "weekday"
       ],
       "optionHook": "normalize_date_time_options"
     },
@@ -5884,6 +5891,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "weather_mode": "weather_mode",
   "weather_radar": "weather_radar",
   "webhook_headers": "webhook_headers",
+  "weekday": "weekday",
   "wifi_tabs": "wifi_tabs",
   "wind_arrow": "wind_arrow",
   "wind_source": "wind_source"

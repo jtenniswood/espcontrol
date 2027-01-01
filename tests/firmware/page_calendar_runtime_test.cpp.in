@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "calendar_state_events.h"
+#include "calendar_weekday.h"
 #include "page_calendar_runtime.h"
 #include "page_card_dependencies.h"
 #include "page_runtime_resources_group.h"
@@ -118,7 +119,7 @@ void compare(PageCalendarState state) {
   const auto& ref = calendar_date_state();
   assert(state.date_valid == ref.date_valid && state.day == ref.day && state.month == ref.month &&
          state.time_valid == ref.time_valid && state.hour == ref.hour && state.minute == ref.minute &&
-         state.use_12h == ref.use_12h);
+         state.use_12h == ref.use_12h && state.weekday == ref.weekday);
 }
 void parity() {
   Fixture fixture(17);
@@ -126,6 +127,13 @@ void parity() {
   assert(runtime.prepare(fixture.store));
   runtime.activate_prepared(fixture.store);
   calendar_date_state() = {false, 0, 0, false, 0, 0, false};
+  runtime.observed(17, "sensor.date", "", "2024-02-29", false);
+  assert(runtime.state().weekday == 5);
+  runtime.observed(17, "sensor.date", "", "29/02/2020", false);
+  assert(runtime.state().weekday == 7);
+  runtime.observed(17, "sensor.date", "", "2026-02-29", false);
+  assert(runtime.state().weekday == 0);
+  runtime.date(false, 0, 0);
   const char* values[] = {"2026-10-18", "18/10/2026", "18-10/2026", "2026-02-31T12:00", "unavailable",
                           "",           "2026-13-01", "32/01/2026", "0000-01-01",       "2026-01-01suffix"};
   uint32_t random = 12345678;
@@ -136,8 +144,8 @@ void parity() {
               minute = (random >> 12) % 65;
     const bool valid = (random & 4) != 0, use12 = (random & 2) != 0;
     if (choice == 0) {
-      legacy_calendar::update_calendar_cards(valid, day, month);
-      runtime.date(valid, day, month);
+      legacy_calendar::update_calendar_cards(valid, day, month, 6);
+      runtime.date(valid, day, month, 6);
     } else if (choice == 1) {
       legacy_calendar::update_calendar_cards_time(valid, day, month, hour, minute, use12);
       runtime.time(valid, day, month, hour, minute, use12);

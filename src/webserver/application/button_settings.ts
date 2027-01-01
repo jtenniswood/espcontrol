@@ -820,6 +820,7 @@ export function createButtonSettingsFeature(
             saveField: saveField,
             renderDraft: preview.renderDraft,
             applyCardMetadataFields: applyCardMetadataFields,
+            supportsCalendarWeekday: configPersistence.supportsCalendarWeekday,
             renderCardModeSelector: renderCardModeSelector,
             renderCardLargeNumbersToggle: renderCardLargeNumbersToggle,
             syncCardLargeNumbersToggle: syncCardLargeNumbersToggle,

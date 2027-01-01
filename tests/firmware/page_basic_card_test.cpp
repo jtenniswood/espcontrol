@@ -1011,12 +1011,17 @@ void clock_profile(const DeviceUiLimits& limits) {
   }
 }
 void calendar_profile(const DeviceUiLimits& limits) {
+  Fixture weekday(limits, "sensor.date;;Auto;Auto;;;calendar;datetime;weekday");
+  BasicCardDefinition with_weekday;
+  assert(prepare_basic_card(weekday.store, 0, with_weekday));
+  assert(with_weekday.calendar.time && with_weekday.calendar.weekday);
   for (bool datetime : {false, true}) {
     Fixture fixture(limits,
                     std::string(";Ignored;Power;Lightbulb;;;calendar;") + (datetime ? "datetime" : "") + ";");
     BasicCardDefinition definition;
     assert(prepare_basic_card(fixture.store, 0, definition));
-    assert(definition.kind == BasicCardKind::CALENDAR && definition.calendar_time == datetime &&
+    assert(definition.kind == BasicCardKind::CALENDAR && definition.calendar.time == datetime &&
+           !definition.calendar.weekday &&
            definition.label.empty() && definition.unit.empty() && definition.icon.empty() &&
            definition.large_numbers);
     assert(basic_folder_child_indicator(fixture.store, 0).empty());

@@ -3638,6 +3638,12 @@
             "omitDefault": false
           },
           {
+            "name": "weekday",
+            "label": "Weekday",
+            "kind": "flag",
+            "omitDefault": true
+          },
+          {
             "name": "large_numbers",
             "label": "Large Clock",
             "kind": "flag",
@@ -3686,7 +3692,8 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
-            "large_numbers"
+            "large_numbers",
+            "weekday"
           ],
           "optionHook": "normalize_date_time_options"
         },

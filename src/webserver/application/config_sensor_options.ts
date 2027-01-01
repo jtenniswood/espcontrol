@@ -189,6 +189,9 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
             cardContractOptionSupportedFor(type, SENSOR_LARGE_NUMBERS_OPTION, { precision: precision })) {
             out = copyLargeNumbersOption(out, options);
         }
+        if (type === "calendar" && configOptionEnabled(options, "weekday")) {
+            out = setConfigOption(out, "weekday", true);
+        }
         if (type === "clock" && configOptionEnabled(options, "center_clock")) {
             out = setConfigOption(out, "center_clock", true);
         }

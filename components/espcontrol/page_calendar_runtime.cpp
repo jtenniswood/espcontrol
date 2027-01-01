@@ -1,4 +1,5 @@
 #include "page_calendar_runtime.h"
+#include "calendar_weekday.h"
 
 #include <cctype>
 
@@ -43,7 +44,7 @@ bool PageCalendarRuntime::supported(const PageStore& store, CardId id) {
   return card && store.field(*card, CardField::TYPE) == "calendar";
 }
 bool PageCalendarRuntime::equal(const PageCalendarState& a, const PageCalendarState& b) {
-  return a.date_valid == b.date_valid && a.day == b.day && a.month == b.month &&
+  return a.date_valid == b.date_valid && a.day == b.day && a.month == b.month && a.weekday == b.weekday &&
          a.time_valid == b.time_valid && a.hour == b.hour && a.minute == b.minute && a.use_12h == b.use_12h;
 }
 bool PageCalendarRuntime::source(const PageStore& store, std::string_view entity) {
@@ -107,10 +108,11 @@ void PageCalendarRuntime::retire_active() {
     publish();
   }
 }
-void PageCalendarRuntime::apply_date(PageCalendarState& state, bool valid, int day, int month) {
+void PageCalendarRuntime::apply_date(PageCalendarState& state, bool valid, int day, int month, int weekday) {
   state.date_valid = valid && day >= 1 && day <= 31 && month >= 1 && month <= 12;
   state.day = state.date_valid ? day : 0;
   state.month = state.date_valid ? month : 0;
+  state.weekday = state.date_valid ? weekday : 0;
   if (!state.date_valid && !state.time_valid) {
     state.hour = state.minute = 0;
     state.use_12h = false;
@@ -124,18 +126,19 @@ void PageCalendarRuntime::apply_time(PageCalendarState& state, bool valid, int d
   state.minute = state.time_valid ? minute : 0;
   state.use_12h = state.time_valid ? use_12h : false;
   if (state.time_valid) {
+    if (state.day != day || state.month != month) state.weekday = 0;
     state.date_valid = true;
     state.day = day;
     state.month = month;
   }
 }
-void PageCalendarRuntime::date(bool valid, int day, int month) {
+void PageCalendarRuntime::date(bool valid, int day, int month, int weekday) {
   const auto before = state();
-  apply_date(base_, valid, day, month);
+  apply_date(base_, valid, day, month, weekday);
   for (auto* slot : {&active_, &staged_})
     if (slot->store.source_document()) {
       const auto previous = slot->state;
-      apply_date(slot->state, valid, day, month);
+      apply_date(slot->state, valid, day, month, weekday);
       if (!equal(previous, slot->state)) ++revision_;
     }
   if (!equal(before, state())) {
@@ -166,7 +169,7 @@ void PageCalendarRuntime::observed(uint32_t generation, std::string_view entity,
     if (slot->store.source_document() && slot->store.generation() == generation &&
         source(slot->store, entity)) {
       const auto previous = slot->state;
-      apply_date(slot->state, true, day, month);
+      apply_date(slot->state, true, day, month, calendar_weekday(value, day, month));
       if (!equal(previous, slot->state)) {
         ++revision_;
         if (slot == &active_) publish();

@@ -153,6 +153,13 @@ def generate() -> str:
             "  assert(subpage_image_hidden.options.empty());",
         )
     )
+    lines.extend((
+        '  assert(parse_cfg("sensor.date;;Auto;Auto;;;calendar;;weekday").options == "weekday");',
+        '  assert(parse_cfg("sensor.date;;Auto;Auto;;;calendar;datetime;weekday,large_numbers").options == "large_numbers,weekday");',
+        '  assert(parse_cfg(";;Auto;Auto;;;clock;;weekday").options.empty());',
+        '  assert(parse_cfg("UTC;;Auto;Auto;;;timezone;;weekday").options.empty());',
+        '  assert(parse_subpage_config("1,B|sensor.date::Auto:Auto:::calendar:datetime:weekday").at(0).options == "weekday");',
+    ))
     # Custom colours must survive subpage normalization before becoming ParsedCfg.
     colour_cases = (
         ("card_off_color=#ff8c00,card_on_color=3F51B5", "FF8C00", "", ""),
