@@ -238,6 +238,20 @@ for (const profile of [{ slots: 6, columns: 2 }, layout, { slots: 15, columns: 3
   });
 }
 
+test("Copy Code round-trips a 5x1 sensor on a subpage", () => {
+  const subpage = model.structuredSubpageFromParsed(parsed("~B,,,,,1u|sensor,sensor.warning,Warning"));
+  const entry = { ...model.emptyCardConfig(), label: "Weather warnings", type: "subpage", size: 1, subpage };
+  const source = { device: "guition-esp32-p4-jc1060p470-v3", firmware: "v2.19.3" };
+
+  const code = codes.createCardTransferCode(source, [entry]);
+  const envelope = codes.parseCardTransferCode(code);
+
+  assert.equal(envelope.version, 1);
+  assert.deepEqual(comparable(envelope.cards), comparable([entry]));
+  assert.deepEqual(comparable(envelope.cards[0].subpage.order), ["B", "", "", "", "", "1u"]);
+  assert.equal(envelope.cards[0].subpage.buttons[0].type, "sensor");
+});
+
 test("flat card codes stay version one while nested trees require version two", () => {
   const document = source(), captured = transfer.capturePageCards(document, 0, [1], layout).entries[0];
   const flat = { ...model.emptyCardConfig(), entity: "light.flat", label: "Flat", size: 1 };
