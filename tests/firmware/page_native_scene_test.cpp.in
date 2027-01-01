@@ -530,6 +530,50 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   assert(invalidations>0&&!lv_obj_has_state(h.widgets[1].button,LV_STATE_CHECKED));
   lv_display_remove_event_cb_with_user_data(lv_display_get_default(),invalidated,&invalidations);
 }
+void binary_sensor_subpage_indicator() {
+  constexpr auto limits = DEVICE_UI_PROFILES[0];  // 7-inch Guition V2
+  ProfileHarness<0> h;
+  Document document(limits);
+  PanelConfigWriter writer(document.bytes.data(), document.bytes.size());
+  assert(writer.begin() == PanelConfigStatus::OK);
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
+                                      std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+  const std::string folder = ";Folder;Auto;Auto;indicator;;subpage;;";
+  const std::string children = "~B,1,2,3,4,5|S,,Motion,Auto,Auto,binary_sensor.motion,,icon,active_color"
+                               "|,switch.hidden,Switch,Auto,Auto,,,,"
+                               "|S,,Mode,Auto,Auto,sensor.mode,,text,active_color"
+                               "|X,,Door,Auto,Auto,binary_sensor.door,,door,active_color"
+                               "|PR,,Presence,Auto,Auto,binary_sensor.presence,,,active_color";
+  assert(writer.append_button(1, reinterpret_cast<const uint8_t*>(folder.data()),
+                              folder.size()) == PanelConfigStatus::OK);
+  assert(writer.append_subpage(1, reinterpret_cast<const uint8_t*>(children.data()),
+                               children.size()) == PanelConfigStatus::OK);
+  const uint8_t order = '1';
+  assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
+                               &order, 1) == PanelConfigStatus::OK);
+  assert(writer.finish(&document.size) == PanelConfigStatus::OK);
+  h.apply(document);
+
+  auto *button = h.widgets[0].button;
+  const auto report = [&](const char *entity, const char *state, bool lit) {
+    coordinator.report(entity, "", state);
+    h.scene->loop();
+    assert(lv_obj_has_state(button, LV_STATE_CHECKED) == lit);
+  };
+  assert(!lv_obj_has_state(button, LV_STATE_CHECKED));
+  report("sensor.mode", "on", false);
+  report("binary_sensor.motion", "on", true);
+  report("binary_sensor.motion", "off", false);
+  report("binary_sensor.motion", "on", true);
+  report("switch.hidden", "on", true);
+  report("binary_sensor.motion", "unavailable", true);
+  report("switch.hidden", "off", false);
+  report("binary_sensor.door", "on", true);
+  report("binary_sensor.door", "off", false);
+  report("binary_sensor.presence", "on", true);
+  report("binary_sensor.presence", "off", false);
+}
+
 void auto_light_icons() {
   Document doc(DEVICE_UI_PROFILES[s3_profile], "light.room;Lamp;Auto;Auto;;;light_switch;;", "9,2,3,4,5,6,7,8,1");
   Harness h; h.apply(doc);
@@ -2952,6 +2996,7 @@ int main(int argc,char** argv) {
     local_relay_input_during_ha_outage<s3_profile>();  // Guition 4848S040
     hidden_state_does_not_redraw_home<s3_profile>(true);
     hidden_state_does_not_redraw_home<0>(true);
+    binary_sensor_subpage_indicator();
     subpage_indicator_presets();
     subpage_chevron_appearance<0>();  // 7-inch Guition
     subpage_chevron_appearance<7>();  // 4-inch P4-86
