@@ -238,12 +238,23 @@ for (const profile of [{ slots: 6, columns: 2 }, layout, { slots: 15, columns: 3
   });
 }
 
-test("Copy Code preserves 4×1 cards and the 4×1 Back button", () => {
-  const subpage = model.structuredSubpageFromParsed(parsed("~Bf,,,,,1f|sensor,,Warning"));
+test("a saved 4×1 Back button retains its position, label and colour after reload and Copy Code", () => {
+  const columns = 5;
+  const slots = 15;
+  const grid = [0, -2, -1, -1, -1, 1, -1, -1, -1, 0, ...Array(5).fill(0)];
+  const sizes = { [-2]: model.CARD_SIZE_FOUR_WIDE, 1: model.CARD_SIZE_FOUR_WIDE };
+  const order = model.serializeSubpageGrid(grid, sizes, "Return Home", "ABCDEF");
+  const reloaded = parsed(`~${order.join(",")}|sensor,,Warning`);
+
+  assert.equal(reloaded.backLabel, "Return Home");
+  assert.equal(reloaded.backColor, "ABCDEF");
+  assert.deepEqual(comparable(model.buildSubpageGrid(reloaded, slots, columns)), { grid, sizes });
+
+  const subpage = model.structuredSubpageFromParsed(reloaded);
   const entry = { ...model.emptyCardConfig(), type: "subpage", size: model.CARD_SIZE_FOUR_WIDE, subpage };
   const code = codes.createCardTransferCode({ device: "panel-a", firmware: "test" }, [entry]);
   assert.deepEqual(comparable(codes.parseCardTransferCode(code).cards), comparable([entry]));
-  assert.deepEqual(comparable(subpage.order), ["Bf", "", "", "", "", "1f"]);
+  assert.deepEqual(comparable(subpage.order), ["", "Bf", "", "", "", "1f"]);
 });
 
 test("Copy Code round-trips a 5x1 sensor on a subpage", () => {

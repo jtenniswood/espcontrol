@@ -38,7 +38,7 @@ export interface SubpageGridSource {
   backColor?: string;
 }
 
-const BACK_TOKENS = new Set(["B", "Bd", "Bw", "Bb", "Bt", "Bx"]);
+const BACK_TOKENS = new Set(["B", "Bd", "Bw", "Bb", "Bt", "Bx", "Bf"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
