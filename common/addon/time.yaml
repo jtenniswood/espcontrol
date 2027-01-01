@@ -470,7 +470,7 @@ script:
                                             id(homeassistant_time).now());
           const bool valid = now.is_valid();
           espcontrol::clockbar::set_date(valid
-              ? espcontrol::clockbar::LocalDate{now.day_of_month, now.month, now.year}
+              ? espcontrol::clockbar::LocalDate{now.day_of_month, now.month, now.year, now.day_of_week}
               : espcontrol::clockbar::LocalDate{});
           bool use_12h = id(clock_format_12h);
           if (valid) {

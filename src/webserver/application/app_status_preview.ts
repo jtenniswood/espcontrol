@@ -113,7 +113,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         const tzId = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
         if (hasDateElement) {
             const dateParts = (timeZone: string) => new Intl.DateTimeFormat("en-US", {
-                timeZone, day: "numeric", month: "short", year: "numeric",
+                timeZone, day: "numeric", month: "short", year: "numeric", weekday: "short",
             }).formatToParts(now);
             try {
                 previewDateParts = dateParts(tzId);
