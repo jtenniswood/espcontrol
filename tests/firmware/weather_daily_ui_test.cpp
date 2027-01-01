@@ -64,6 +64,7 @@ void lv_obj_set_width(lv_obj_t *obj,int w){obj->width=w;}
 void lv_obj_set_height(lv_obj_t *obj,int h){obj->height=h;}
 int lv_obj_get_content_width(lv_obj_t *obj){return obj->width;}
 int lv_obj_get_width(lv_obj_t *obj){return obj->width;}
+void lv_obj_update_layout(lv_obj_t *) {}
 int lv_obj_get_content_height(lv_obj_t *obj){return obj->height;}
 int lv_font_get_line_height(const lv_font_t *f){return f->line_height;}
 void lv_text_get_size(lv_point_t *point,const char *text,const lv_font_t *measured_font,int,int,int,int){

@@ -552,6 +552,9 @@ assert.strictEqual(model.normalizeForecastOrder("Low/High"), "Low/High", "foreca
 assert.strictEqual(model.normalizeForecastOrder("low / high"), "Low/High", "forecast order tolerant parsing");
 assert.strictEqual(model.normalizeForecastOrder(""), "High/Low", "forecast order default");
 assert.strictEqual(model.normalizeForecastOrder("bogus"), "High/Low", "forecast order invalid falls back");
+assert.strictEqual(model.normalizeForecastLayout("Grid"), "Grid", "forecast layout accepts the compact grid");
+assert.strictEqual(model.normalizeForecastLayout(undefined), "Sliding", "older backups default to the sliding forecast");
+assert.strictEqual(model.normalizeForecastLayout("bogus"), "Sliding", "invalid forecast layouts fall back");
 assert.strictEqual(model.normalizeScheduleWakeTimeout(1), 10, "wake timeout minimum");
 assert.strictEqual(model.normalizeScheduleWakeBrightness(0), 10, "invalid wake brightness keeps the default");
 assert.strictEqual(model.normalizeScheduleWakeBrightness(101), 100, "wake brightness maximum");

@@ -170,11 +170,17 @@ Shell control_modal_open_shell(ControlModalKind kind, lv_obj_t* owner, int, cons
   modal_service.set_active(kind, overlay, close, ControlModalDismissPolicy::DISMISS);
   return {overlay, panel, {}, 432};
 }
+// @production-function weather_daily_grid_layout
 // @production-function weather_daily_modal_container
 // @production-function weather_daily_modal_number
 // @production-function weather_daily_modal_conditions
+// @production-function weather_daily_modal_labeled_value
+// @production-function weather_daily_grid_conditions
+// @production-function weather_daily_grid_create_columns
+// @production-function weather_daily_grid_refresh
 // @production-function weather_daily_modal_refresh_status
 // @production-function weather_daily_modal_reserve_columns
+// @production-function weather_daily_strip_refresh
 // @production-function weather_daily_refresh_modal
 // @production-function weather_daily_open_modal
 // @production-weather-port
@@ -323,6 +329,28 @@ void test_weather_modal() {
     assert(weather_daily_modal().overlay && weather_daily_modal().source->forecast.days[0].precipitation == 1);
     click(close_button);
     modal.loop();
+    weather_daily_grid_layout() = true;
+    assert(request_without_allocation(modal, {17, 0}));
+    modal.loop();
+    const auto& grid = weather_daily_modal();
+    assert(grid.overlay && grid.columns.size() == 6 && !grid.graph);
+    lv_obj_update_layout(grid.days);
+    assert(!lv_obj_has_flag(grid.days, LV_OBJ_FLAG_SCROLLABLE));
+    assert(lv_obj_get_y(grid.columns[0].button) == lv_obj_get_y(grid.columns[2].button));
+    assert(lv_obj_get_y(grid.columns[3].button) > lv_obj_get_y(grid.columns[0].button));
+    assert(lv_obj_get_x(grid.columns[0].button) == lv_obj_get_x(grid.columns[3].button));
+    assert(std::string(lv_label_get_text(grid.columns[0].high)).find("20°/10°") != std::string::npos);
+    auto wet_day = grid.source->forecast.days[0];
+    wet_day.rain_probability = 100;
+    wet_day.precipitation = 6.1f;
+    assert(weather_daily_grid_conditions(grid, wet_day, 120).find("100% 6.1 mm") != std::string::npos);
+    const auto narrow_conditions = weather_daily_grid_conditions(grid, wet_day, 50);
+    assert(narrow_conditions.find("100%") == std::string::npos &&
+           narrow_conditions.find("6.1 mm") != std::string::npos);
+    click(close_button);
+    modal.loop();
+    assert(!grid.overlay && arena.live.size() == baseline && lv_live_bytes == lv_baseline);
+    weather_daily_grid_layout() = false;
     for (int i = 0; i < 1000; ++i) {
       assert(request_without_allocation(modal, {17, 0}));
       modal.loop();

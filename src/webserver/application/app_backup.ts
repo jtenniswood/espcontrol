@@ -302,6 +302,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 outdoor_temp_entity: state.outdoorEntity,
                 temperature_unit: normalizeTemperatureUnit(state.temperatureUnit),
                 forecast_order: normalizeForecastOrder(state.forecastOrder),
+                forecast_layout: state.forecastLayout,
                 clock_bar: state.clockBarOn,
                 clock_bar_time: state.clockBarTimeOn,
                 clock_bar_night_mode: state.clockBarNightModeOn,
@@ -617,6 +618,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                         postSelect(entityName("screen_language"), importedLanguage);
                     postSelect(entityName("screen_temperature_unit"), importedTemperatureUnit);
                     postSelect(entityName("screen_forecast_order"), importedForecastOrder);
+                    postSelect(entityName("screen_forecast_layout"), importedSettings.forecastLayout);
                     if (s.clock_format)
                         postSelect(entityName("screen_clock_format"), importedClockFormat);
                     if (hasNtpServer1) {
@@ -709,6 +711,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     state.outdoorEntity = importedSettings.outdoorTempEntity;
                     state.temperatureUnit = importedTemperatureUnit;
                     state.forecastOrder = importedForecastOrder;
+                    state.forecastLayout = importedSettings.forecastLayout;
                     state.clockBarOn = importedSettings.clockBar;
                     state.clockBarTimeOn = importedSettings.clockBarTime;
                     state.clockBarNightModeOn = importedSettings.clockBarNightMode;
@@ -777,6 +780,8 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                         els.setTemperatureUnit.value = state.temperatureUnit;
                     if (els.setForecastOrder)
                         els.setForecastOrder.value = state.forecastOrder;
+                    if (els.setForecastLayout)
+                        els.setForecastLayout.value = state.forecastLayout;
                     syncInput(els.setPresence, state.presenceEntity);
                     syncInput(els.setScreensaverCamera, state.screensaverCameraEntity);
                     syncInput(els.setScreensaverMetadata, state.screensaverMetadataEntity);

@@ -127,6 +127,7 @@ esphome:
                                          id(timezone_select).current_option());
             set_display_temperature_degree_symbol(id(temperature_degree_symbol_enabled).state);
             set_display_forecast_low_first(id(forecast_order_select).current_option() == "Low/High");
+            weather_daily_grid_layout() = id(forecast_layout_select).current_option() == "Grid";
             set_clock_bar_temperature_precision(
                 static_cast<int>(id(clock_bar_temperature_precision_setting).state));
         - script.execute: clock_bar_hide
@@ -825,6 +826,26 @@ select:
         - lambda: |-
             set_display_forecast_low_first(id(forecast_order_select).current_option() == "Low/High");
             refresh_forecast_order_labels();
+
+  - platform: template
+    name: "${entity_screen_forecast_layout}"
+    internal: true
+    disabled_by_default: true
+    id: forecast_layout_select
+    entity_category: config
+    icon: "mdi:view-grid-outline"
+    optimistic: true
+    restore_value: true
+    initial_option: "Sliding"
+    options:
+      - "Sliding"
+      - "Grid"
+    web_server:
+      sorting_group_id: sg_display
+    on_value:
+      then:
+        - lambda: |-
+            weather_daily_grid_layout() = id(forecast_layout_select).current_option() == "Grid";
 
 text:
   - platform: template

@@ -40,6 +40,7 @@ substitutions:
   entity_screen_subpage_chevron: "Screen: Subpage Chevron"
   entity_screen_temperature_unit: "Screen: Temperature Unit"
   entity_screen_forecast_order: "Screen: Forecast Order"
+  entity_screen_forecast_layout: "Screen: Forecast Layout"
   entity_indoor_temp_entity: "Indoor Temp Entity"
   entity_outdoor_temp_entity: "Outdoor Temp Entity"
   entity_screensaver_mode: "Screensaver Mode"
