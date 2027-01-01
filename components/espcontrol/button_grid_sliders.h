@@ -15,6 +15,7 @@
 #include "clock_bar.h"
 #include "media_volume_capability.h"
 #include "number_slider_policy.h"
+#include "fan_speed_step.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -112,6 +113,7 @@ struct SliderCtx {
   lv_timer_t *value_hold_timer = nullptr;
   int preview_position = 0;
   int reported_percent = -1;
+  float fan_speed_step = 0;
   bool percent_state_known = false;
   bool percent_slider_on = false;
   std::string numeric_state_text;
@@ -279,6 +281,7 @@ struct LightControlCtx {
   uint32_t temperature_released = 0;
   bool brightness_pending = false;
   bool temperature_pending = false;
+  bool has_reported_kelvin = false;
   bool dragging_slider = false;
   bool dragging_temp_slider = false;
 };
@@ -567,7 +570,13 @@ inline void light_control_slider_input(lv_event_t *event) {
   const bool sent = temperature
     ? send_light_temp_action(ctx->entity_id, 100 - pct, ctx->kelvin_min, ctx->kelvin_max)
     : send_slider_action(ctx->entity_id, pct);
-  if (!sent && ui.active == ctx && light_modal_context_current(ctx)) restore();
+  if (ui.active != ctx || !light_modal_context_current(ctx)) return;
+  if (!sent) {
+    restore();
+  } else if (temperature && !ctx->has_reported_kelvin) {
+    // Home Assistant can convert Kelvin to RGB without ever reporting a temperature.
+    ctx->current_kelvin = light_control_pct_to_kelvin(ctx, pct);
+  }
 }
 
 inline void light_control_style_tab(lv_obj_t *btn, bool active, uint32_t accent_color) {
@@ -1049,6 +1058,7 @@ inline void subscribe_light_control_state(LightControlCtx *ctx) {
         if (s.empty()) return;
         int kelvin = atoi(s.c_str());
         if (kelvin <= 0) return;
+        ctx->has_reported_kelvin = true;
         ctx->current_kelvin = kelvin;
         light_control_set_temp_modal_value(ctx, kelvin);
       })
@@ -2614,6 +2624,11 @@ inline void setup_slider_visual(BtnSlot &s, const ParsedCfg &p, uint32_t on_colo
           slider_hold_released_value(c, val);
           send_numeric_slider_action(c->entity_id, value, metadata);
         } else {
+          if (c->fan_speed_step > 1) {
+            val = espcontrol::snap_fan_speed(val, c->fan_speed_step);
+            lv_slider_set_value(sl, val, LV_ANIM_OFF);
+            slider_update_ctx_fill(c, lv_obj_get_parent(sl), val);
+          }
           slider_hold_released_value(c, val);
           send_slider_action(c->entity_id, val, c->cover_tilt);
         }
@@ -2752,6 +2767,14 @@ inline void subscribe_slider_state(lv_obj_t *btn_ptr, lv_obj_t *icon_lbl,
         })
     );
   } else if (is_fan) {
+    if (sctx) {
+      ha_subscribe_attribute(
+        entity_id, std::string("percentage_step"),
+        std::function<void(esphome::StringRef)>([sctx](esphome::StringRef value) {
+          sctx->fan_speed_step = espcontrol::parse_fan_speed_step({value.c_str(), value.size()});
+        })
+      );
+    }
     ha_subscribe_attribute(
       entity_id, std::string("percentage"),
       std::function<void(esphome::StringRef)>(

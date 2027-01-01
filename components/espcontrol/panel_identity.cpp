@@ -1,6 +1,7 @@
 #include "panel_identity.h"
 
 #include <cstring>
+#include <type_traits>
 #include <nvs.h>
 #include <nvs_flash.h>
 #include <esp_partition.h>
@@ -10,12 +11,14 @@
 #include "esphome/core/log.h"
 #include "esphome/core/version.h"
 
-// Reviewed against ESPHome 2026.9 through 2026.12.2: Application's name StringRef
-// members remain mutable, with const-reference getters and the same setup order.
-// Review again before widening the version guard.
+// Review startup order and the lifetime of the mutable name fields each month.
 static_assert(ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 9, 0) &&
-                  ESPHOME_VERSION_CODE <= VERSION_CODE(2026, 12, 2),
+                  ESPHOME_VERSION_CODE < VERSION_CODE(2027, 1, 0),
               "Review panel identity startup adapter for this ESPHome version");
+static_assert(std::is_same_v<decltype(esphome::App.get_name()), const esphome::StringRef &> &&
+                  std::is_same_v<decltype(esphome::App.get_friendly_name()), const esphome::StringRef &>,
+              "Panel identity requires stable name references");
+
 namespace espcontrol {
 PanelIdentity *panel_identity = nullptr;
 namespace {

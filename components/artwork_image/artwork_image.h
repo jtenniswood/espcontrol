@@ -118,6 +118,16 @@ class ArtworkImage : public PollingComponent,
   void set_resize_mode(ImageResizeMode resize_mode) { this->resize_mode_ = resize_mode; }
   void set_fit_background_color(uint32_t color);
   uint32_t get_fit_background_color() const { return this->fit_background_color_; }
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  void service_cover_hint();
+  void prefetch_cover(const std::string &player, uint64_t current, uint64_t track, const std::string &url);
+  static void observe_cover_track(std::string_view player, uint64_t track);
+  static uint64_t prepared_cover_track(std::string_view player, int width, int height, bool cover);
+  bool prepared_cover_matches(std::string_view player, uint64_t track) const;
+  bool just_applied_cover(uint64_t track) const;
+  static uint32_t cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover);
+  void arm_cover_ticket(uint32_t ticket);
+#endif
   void set_request_priority(ImageRequestPriority priority) { this->request_priority_ = priority; }
   void set_p4_pipeline_priority(P4PipelinePriority priority) {
     this->p4_pipeline_priority_ = priority;
@@ -403,6 +413,13 @@ class ArtworkImage : public PollingComponent,
   P4PipelinePriority p4_pipeline_priority_{P4_PIPELINE_DISABLED};
   bool p4_pipeline_pending_{false};
   uint32_t p4_pipeline_generation_{0};
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  uint32_t cover_ticket_{0}, cover_request_generation_{0};
+  uint64_t applied_cover_track_{0};
+  uint32_t applied_cover_at_{0};
+  void yield_cover_prefetch_();
+  bool take_prefetched_cover_();
+#endif
   size_t completed_transfer_bytes_{0};
   static constexpr uint32_t DOWNLOAD_STALL_TIMEOUT_MS = 10000;
 

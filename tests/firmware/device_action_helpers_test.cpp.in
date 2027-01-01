@@ -85,12 +85,16 @@ int main() {
     assert(requests.back().service == "light.turn_on");
     assert(requests.back().data.at("entity_id") == "light.room");
     assert(requests.back().data.at("brightness_pct") == std::to_string(percent));
-    assert(send_slider_action("fan.room", percent));
-    assert(requests.back().data.at("percentage") == std::to_string(percent));
     for (const bool tilt : {false, true}) {
       assert(send_slider_action("cover.room", percent, tilt));
       assert(requests.back().data.at(tilt ? "tilt_position" : "position") == std::to_string(percent));
     }
+  }
+  for (const int percent : {0, 1, 37, 100}) {
+    assert(send_slider_action("fan.room", percent));
+    assert(requests.back().service == "fan.set_percentage");
+    assert(requests.back().data.at("entity_id") == "fan.room");
+    assert(requests.back().data.at("percentage") == std::to_string(percent));
   }
   assert(send_slider_action("light.room", 0));
   assert(requests.back().service == "light.turn_off" && requests.back().data.count("brightness_pct") == 0);

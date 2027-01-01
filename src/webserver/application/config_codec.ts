@@ -4,6 +4,7 @@ import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import {
     configOptionEnabled,
+    setConfigOption,
     configOptionValue,
     normalizedCardColorOptions,
     setConfigOptionValue,
@@ -58,12 +59,13 @@ import { entityValue } from "./entity_state";
 import type { CardRegistry } from "./card_registry";
 import type { ConfigSensorOptionsFeature } from "./config_sensor_options";
 import type { ConfigMediaOptionsFeature } from "./config_media_options";
-import type { ConfigImageOptionsFeature } from "./config_image_options";
+import { isWeatherRadarCard, type ConfigImageOptionsFeature } from "./config_image_options";
 import type { ConfigModalTabOptionsFeature } from "./config_modal_tab_options";
 import type { ConfigAccessClimateAlarmOptionsFeature } from "./config_access_climate_alarm_options";
 import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_options";
 import {
     IMAGE_ICON_OPTION,
+    IMAGE_LABEL_OPTION,
     MEDIA_COVER_ART_OPTION,
     copyLargeNumbersOption,
 } from "./config_option_core";
@@ -204,7 +206,8 @@ export function createConfigCodecFeature(
         return cardIsWifiSharing(b) || cardSupportsMaxSize(b);
     }
     function cardSupportsMaxSize(this: any, b?: any) {
-        return !!(b && (b.type === "image" || (b.type === "sensor" && b.precision === "text") ||
+        const type = b?.type === "subpage" ? subpageKind(b) : b?.type;
+        return !!(b && (type === "image" || isWeatherRadarCard(b) || (type === "sensor" && b.precision === "text") ||
             (b.type === "media" && mediaEditorMode(b.sensor) === "cover_art")));
     }
     function cardSupportsSquareMaxSizes(this: any, b?: any) {
@@ -456,8 +459,21 @@ export function createConfigCodecFeature(
     }
     function normalizeSavedConfigSubpageFields(this: any, b?: any) {
         applySubpagePresetConfig(b);
+        if (subpageKind(b) === "weather") b.precision = normalizeWeatherCardMode(b.precision);
+        // Camera folders used to always show the label. An explicit opt-out
+        // distinguishes them from new Camera cards with a hidden label.
+        if (subpageKind(b) === "image" && configOptionValue(b.options, "image_label") !== "off")
+            b.options = setConfigOption(b.options, "image_label", true);
     }
     function normalizeSavedConfigSubpageOptions(this: any, options?: any, b?: any) {
+        const kind = subpageKind(b);
+        if (kind === "weather" || kind === "image") {
+            const image = kind === "image" || isWeatherRadarCard(b);
+            let display = image ? normalizeImageOptions(options, b.entity) : normalizeWeatherOptions(options, b);
+            if (kind === "image" && !configOptionEnabled(options, IMAGE_LABEL_OPTION))
+                display = setConfigOptionValue(display, IMAGE_LABEL_OPTION, "off");
+            return ["subpage_kind=" + kind, display].filter(Boolean).join(",");
+        }
         return normalizeSubpageOptions(options || "", b && b.sensor, b && b.precision);
     }
     function normalizeFlightsOptions(options: string): string {
@@ -538,10 +554,12 @@ export function createConfigCodecFeature(
         return cardContractFanDefaultIcon(type);
     }
     function buttonConfigChangedByNormalize(this: any, raw?: any) {
-        var before: any = EspControlModel.cloneCardConfig(raw || {});
-        var after: any = normalizeButtonConfig(EspControlModel.cloneCardConfig(before));
-        after.entity = savedSubpageEntity(after);
-        return EspControlModel.cardConfigChanged(before, after);
+        const before = EspControlModel.cloneCardConfig(raw || {});
+        return normalizedCardChanged(before, normalizeButtonConfig(EspControlModel.cloneCardConfig(before)));
+    }
+    function normalizedCardChanged(before: EspControlModel.DraftCardConfig, after: EspControlModel.DraftCardConfig) {
+        const entity = savedSubpageEntity(after);
+        return EspControlModel.cardConfigChanged(before, entity === after.entity ? after : { ...after, entity });
     }
     function trimConfigFields(this: any, fields?: any) {
         return EspControlModel.trimConfigFields(fields);
@@ -681,7 +699,7 @@ export function createConfigCodecFeature(
             options = normalizeFlightsOptions(options);
         }
         else if (type === "subpage") {
-            options = normalizeSubpageOptions(options, sensor, precision);
+            options = normalizeSavedConfigSubpageOptions(options, b);
         }
         else if (type === "webhook") {
             var webhookButton: any = EspControlModel.cloneCardConfig(b || {});
@@ -857,19 +875,28 @@ export function createConfigCodecFeature(
             return serializeSubpageGrid(sp);
         return [];
     }
+    function normalizeSubpageButtons(page: EspControlModel.ParsedSubpageConfig, value: string, checkMigration = false): boolean {
+        let changed = false;
+        let tokens: string[] | undefined;
+        for (let index = 0; index < page.buttons.length; index++) {
+            const button = page.buttons[index]!;
+            // The parser owns these cards. Save the old fields only until we
+            // know the page needs rewriting, then normalize the rest in place.
+            const before = checkMigration && !changed ? EspControlModel.cloneCardConfig(button) : undefined;
+            normalizeButtonConfig(button);
+            if (before) changed = normalizedCardChanged(before, button);
+            // A bare compact calendar uses the panel date. Check its original
+            // token only on pages with a calendar, after migration detection.
+            if (button.type === "calendar" && value.startsWith("~")) {
+                tokens ??= value.split("|");
+                if (tokens[index + 1] === "D") button.entity = "";
+            }
+        }
+        return changed;
+    }
     function parseSubpageConfig(this: any, str?: any, raw?: any) {
-        var parsed: any = EspControlModel.parseRawSubpageConfig(str, subpageTypeFromCode);
-        if (raw)
-            return parsed;
-        var compactButtonTokens: any = String(str || "").charAt(0) === "~"
-            ? String(str || "").split("|").slice(1)
-            : [];
-        parsed.buttons = parsed.buttons.map(function (this: any, button?: any, index?: any) {
-            var normalized: any = normalizeButtonConfig(button);
-            if (button && button.type === "calendar" && (!button.entity || compactButtonTokens[index] === "D"))
-                normalized.entity = "";
-            return normalized;
-        });
+        const parsed: any = EspControlModel.parseRawSubpageConfig(str, subpageTypeFromCode);
+        if (!raw) normalizeSubpageButtons(parsed, str);
         return parsed;
     }
     function subpageTypeCode(this: any, type?: any) {
@@ -885,16 +912,8 @@ export function createConfigCodecFeature(
         return decodeConfigField(value);
     }
     function parseCompactSubpageConfig(this: any, str?: any, raw?: any) {
-        var parsed: any = EspControlModel.parseCompactSubpageConfig(str, subpageTypeFromCode);
-        if (raw)
-            return parsed;
-        var compactButtonTokens: any = String(str || "").split("|").slice(1);
-        parsed.buttons = parsed.buttons.map(function (this: any, button?: any, index?: any) {
-            var normalized: any = normalizeButtonConfig(button);
-            if (button && button.type === "calendar" && compactButtonTokens[index] === "D")
-                normalized.entity = "";
-            return normalized;
-        });
+        const parsed = EspControlModel.parseCompactSubpageConfig(str, subpageTypeFromCode);
+        if (!raw) normalizeSubpageButtons(parsed, str);
         return parsed;
     }
     function subpageConfigHasLegacySliderDirection(this: any, str?: any) {
@@ -906,30 +925,33 @@ export function createConfigCodecFeature(
         return false;
     }
     function subpageConfigNeedsMigration(this: any, str?: any) {
-        var sp: any = parseSubpageConfig(str, true);
-        for (var i: any = 0; i < sp.buttons.length; i++) {
-            if (buttonConfigChangedByNormalize(sp.buttons[i]))
-                return true;
-        }
-        return false;
+        return normalizeSubpageButtons(parseSubpageConfig(str, true), str, true);
     }
     function serializeSubpageConfig(this: any, sp?: any) {
-        var order: any = subpageSerializedOrder(sp);
-        var legacy: any = legacySubpageConfigSafe(sp) ? serializeLegacySubpageConfig(sp) : "";
-        var compact: any = serializeCompactSubpageConfig(sp);
-        return EspControlModel.chooseSerializedSubpageConfig(order, sp && sp.buttons ? sp.buttons.length : 0, legacy, compact);
-    }
-    function subpageLegacyButtonFields(this: any, b?: any) {
-        var fields: any = buttonConfigFields(b || {});
-        if (fields.length > 1 && fields[fields.length - 1] === "Auto") {
-            while (fields.length > 1 && (fields[fields.length - 1] === "Auto" || !fields[fields.length - 1]))
+        const order = subpageSerializedOrder(sp);
+        const legacyRows: string[][] = [];
+        const compactRows: string[][] = [];
+        for (const button of sp?.buttons || []) {
+            // Both formats use the same normalized fields. Build compact first
+            // because trimming legacy defaults changes the field array in place.
+            const fields: string[] = buttonConfigFields(button || {});
+            compactRows.push(compactSubpageFields(fields));
+            // Only the two icon fields use "Auto" as a default. A switch
+            // named "Auto" must keep its title when the legacy form wins.
+            while (fields.length > 1) {
+                const last = fields.length - 1;
+                if (fields[last] && !((last === 2 || last === 3) && fields[last] === "Auto")) break;
                 fields.pop();
+            }
+            legacyRows.push(fields);
         }
-        return fields;
+        const legacy = EspControlModel.legacySubpageFieldsSafe(legacyRows)
+            ? EspControlModel.serializeLegacySubpageConfig(order, legacyRows) : "";
+        const compact = EspControlModel.serializeCompactSubpageConfig(order, compactRows);
+        return EspControlModel.chooseSerializedSubpageConfig(order, legacyRows.length, legacy, compact);
     }
-    function subpageCompactButtonFields(this: any, b?: any) {
-        var fields: any = buttonConfigFields(b || {});
-        var compact: any = [
+    function compactSubpageFields(fields: readonly string[]): string[] {
+        const compact = [
             subpageTypeCode(fields[6] || ""),
             encodeSubpageField(fields[0]),
             encodeSubpageField(fields[1]),
@@ -943,20 +965,6 @@ export function createConfigCodecFeature(
         while (compact.length > 1 && !compact[compact.length - 1])
             compact.pop();
         return compact;
-    }
-    function legacySubpageConfigSafe(this: any, sp?: any) {
-        var fields: any = ((sp && sp.buttons) || []).map(subpageLegacyButtonFields);
-        return EspControlModel.legacySubpageFieldsSafe(fields);
-    }
-    function serializeLegacySubpageConfig(this: any, sp?: any) {
-        if (!sp)
-            return "";
-        return EspControlModel.serializeLegacySubpageConfig(subpageSerializedOrder(sp), ((sp && sp.buttons) || []).map(subpageLegacyButtonFields));
-    }
-    function serializeCompactSubpageConfig(this: any, sp?: any) {
-        if (!sp || !sp.buttons || sp.buttons.length === 0)
-            return "";
-        return EspControlModel.serializeCompactSubpageConfig(subpageSerializedOrder(sp), sp.buttons.map(subpageCompactButtonFields));
     }
     function applySubpageRaw(this: any, slot?: any) {
         var raw: any = state.subpageRaw[slot];
@@ -984,9 +992,8 @@ export function createConfigCodecFeature(
             }
         }
         if (combined) {
-            var migrateConfig: any = subpageConfigNeedsMigration(combined);
-            var sp: any = parseSubpageConfig(combined);
-            sp.sizes = sp.sizes || {};
+            const sp = parseSubpageConfig(combined, true);
+            const migrateConfig = normalizeSubpageButtons(sp, combined, true);
             var layoutNormalized: any = buildSubpageGridAndNormalizeOrder(sp);
             state.subpages[slot] = sp;
             if (migrateConfig || layoutNormalized)
@@ -1036,7 +1043,7 @@ export function createConfigCodecFeature(
         renderButtonSettings();
     }
     function canCreateSubpage(parent: number | null = state.editingSubpage): boolean {
-        return pageDepth(parent ?? 0) + 1 <= configPersistence.writableNavigationDepth();
+        return !parent && configPersistence.writableNavigationDepth() >= 1;
     }
     function enterChildSubpage(parent: number | null, slot: number) {
         return enterSubpage(childPageKey(parent ?? 0, slot));
@@ -1131,11 +1138,6 @@ export function createConfigCodecFeature(
         subpageConfigHasLegacySliderDirection,
         subpageConfigNeedsMigration,
         serializeSubpageConfig,
-        subpageLegacyButtonFields,
-        subpageCompactButtonFields,
-        legacySubpageConfigSafe,
-        serializeLegacySubpageConfig,
-        serializeCompactSubpageConfig,
         applySubpageRaw,
         getSubpage,
         buildSubpageGrid,

@@ -70,7 +70,11 @@ class PageArtworkRequests final : public PageImageRequests {
                           : options.priority == PageImagePriority::BACKGROUND ? Priority::BACKGROUND
                                                                               : Priority::COVER_ART;
     s.image->set_request_priority(priority);
-    return s.image->request_owned_update(s, request, std::string(url), options.max_source_dimension);
+    const bool started = s.image->request_owned_update(s, request, std::string(url), options.max_source_dimension);
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    if (started) s.image->arm_cover_ticket(options.cover_ticket);
+#endif
+    return started;
   }
   void cancel(size_t slot) override {
     if (slot >= Slots || slots_[slot].image == nullptr) return;

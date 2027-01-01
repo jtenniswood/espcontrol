@@ -1,5 +1,7 @@
 #pragma once
 
+#include "sensor_graph.h"
+
 #include "alarm_card_view.h"
 #include "cleaning_card_policy.h"
 #include "clock_card_view.h"
@@ -70,6 +72,12 @@ enum class BasicCardKind : uint8_t {
   WIFI_QR,
   SCREEN_LOCK
 };
+inline bool basic_card_uses_sensor_state(BasicCardKind kind) {
+  return kind == BasicCardKind::STATUS || kind == BasicCardKind::NUMBER ||
+         kind == BasicCardKind::ICON || kind == BasicCardKind::TEXT ||
+         kind == BasicCardKind::DURATION;
+}
+
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
 enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT, STATUS, ALARM, POSITION, PREVIEW };
 enum class BasicAccessKind : uint8_t { GARAGE, GATE, LOCK };
@@ -85,7 +93,7 @@ struct BasicAccessOptions {
 };
 enum class BasicSupportingInformation : uint8_t {
   OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE, READING, GROUP, POSITION, TILT, BATTERY, AGE, HIDE, FAN_MODE, MEDIA_SOURCE, MEDIA_PLAYER, MEDIA_TYPE, POWER, FINISHES_AT, TRACK_TITLE,
-  APPARENT_TEMPERATURE, HUMIDITY, IMAGE_AGE
+  APPARENT_TEMPERATURE, HUMIDITY, TEMPERATURE_HUMIDITY, IMAGE_AGE
 };
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
@@ -150,8 +158,9 @@ class BasicCardTextSink {
 // require their implementation. Fields borrow PageStore; decoded strings borrow
 // the supplied sink and must remain alive until this generation retires.
 bool basic_card_is_forecast(const PageStore &,CardId);
+float sensor_graph_value(const PageEntityValue&);
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
-                        PageLocalRelayRuntime* relay = nullptr);
+                        PageLocalRelayRuntime* relay = nullptr, GraphSettings* graph = nullptr);
 struct PageCoverCommandSnapshot {
   int features{0};
   bool known{false}, supported{false}, tilt{false};

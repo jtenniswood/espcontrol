@@ -4,6 +4,13 @@
     "config:recommended"
   ],
   "timezone": "Europe/London",
+  "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "automergeSchedule": ["* 19-23 * * *"],
+  "rebaseWhen": "behind-base-branch",
+  "ignoreTests": false,
   "customManagers": [
     {
       "customType": "regex",

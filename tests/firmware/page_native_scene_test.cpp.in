@@ -299,6 +299,13 @@ struct Styles : PageNativeSceneStyles {
   bool resolve(const PageStore&,PageLocalModalOrigin p,PageModalToken,PageNetworkStatusEnvironment&) const override { page=p.page; return true; }
 };
 struct Platform : PageNativeScenePlatform {
+  std::vector<unsigned> history_windows;
+  uint32_t history_connection() const override { return 1; }
+  bool request_history(std::string_view sensor, unsigned hours) override {
+    assert(sensor == "sensor.power");
+    history_windows.push_back(hours);
+    return true;
+  }
   std::array<std::string_view,64> metadata_entities{};
   size_t metadata_calls{0};
   void refresh_camera_metadata(std::string_view entity) override {
@@ -469,7 +476,7 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   assert(writer.begin()==PanelConfigStatus::OK);
   assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),std::strlen(limits.device_profile))==PanelConfigStatus::OK);
   const std::string folder=indicator?";Folder;Auto;Auto;indicator;;subpage;;":";Folder;Auto;Auto;;;subpage;;";
-  const std::string child="~B,1|,switch.hidden,Hidden,Auto,Auto,,,,";
+  const std::string child="~B,1,2|,switch.hidden,Hidden,Auto,Auto,,,,|LC,light.desk,Desk,Auto,Auto,,,,";
   assert(writer.append_button(1,reinterpret_cast<const uint8_t*>(folder.data()),folder.size())==PanelConfigStatus::OK);
   assert(writer.append_subpage(1,reinterpret_cast<const uint8_t*>(child.data()),child.size())==PanelConfigStatus::OK);
   const uint8_t order='1';
@@ -486,6 +493,43 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   }
   assert((indicator?invalidations>0:invalidations==0)&&h.counted.memory().allocation_calls==allocations);
   coordinator.report("switch.hidden","","on");
+  h.scene->loop();lv_refr_now(lv_display_get_default());
+  if (indicator) {
+    auto *button = h.widgets[0].button;
+    assert(lv_obj_has_state(button, LV_STATE_CHECKED));
+    // An already-lit folder stays lit while a second child changes.
+    invalidations = 0;
+    for (unsigned i=0; i<64; ++i) {
+      coordinator.report("light.desk", "", i%2 ? "on" : "off");
+      coordinator.report("light.desk", "brightness", i%2 ? "204" : "153");
+      h.scene->loop();
+      lv_refr_now(lv_display_get_default());
+      assert(lv_obj_has_state(button, LV_STATE_CHECKED));
+    }
+    assert(invalidations == 0);
+    // The second child takes over even though its last update preceded
+    // the first child's off report.
+    invalidations = 0;
+    coordinator.report("switch.hidden", "", "off");
+    h.scene->loop();lv_refr_now(lv_display_get_default());
+    assert(lv_obj_has_state(button, LV_STATE_CHECKED));
+    assert(invalidations == 0);
+    invalidations = 0;
+    for (unsigned i=0; i<64; ++i) {
+      coordinator.report("light.desk", "brightness", i%2 ? "204" : "153");
+      h.scene->loop();lv_refr_now(lv_display_get_default());
+    }
+    assert(invalidations == 0);
+    coordinator.report("light.desk", "", "off");
+    h.scene->loop();lv_refr_now(lv_display_get_default());
+    assert(invalidations > 0 && !lv_obj_has_state(button, LV_STATE_CHECKED));
+    invalidations = 0;
+    coordinator.report("light.desk", "brightness", "64");
+    h.scene->loop();lv_refr_now(lv_display_get_default());
+    assert(invalidations == 0 && !lv_obj_has_state(button, LV_STATE_CHECKED));
+    assert(h.counted.memory().allocation_calls == allocations);
+    coordinator.report("switch.hidden", "", "on");
+  }
   assert(h.scene->navigate("slot:1"));h.scene->loop();lv_refr_now(lv_display_get_default());
   assert(lv_obj_has_state(h.widgets[1].button,LV_STATE_CHECKED));
   invalidations=0;coordinator.report("switch.hidden","","off");
@@ -493,6 +537,50 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   assert(invalidations>0&&!lv_obj_has_state(h.widgets[1].button,LV_STATE_CHECKED));
   lv_display_remove_event_cb_with_user_data(lv_display_get_default(),invalidated,&invalidations);
 }
+void binary_sensor_subpage_indicator() {
+  constexpr auto limits = DEVICE_UI_PROFILES[P4_7_INCH];
+  ProfileHarness<P4_7_INCH> h;
+  Document document(limits);
+  PanelConfigWriter writer(document.bytes.data(), document.bytes.size());
+  assert(writer.begin() == PanelConfigStatus::OK);
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
+                                      std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+  const std::string folder = ";Folder;Auto;Auto;indicator;;subpage;;";
+  const std::string children = "~B,1,2,3,4,5|S,,Motion,Auto,Auto,binary_sensor.motion,,icon,active_color"
+                               "|,switch.hidden,Switch,Auto,Auto,,,,"
+                               "|S,,Mode,Auto,Auto,sensor.mode,,text,active_color"
+                               "|X,,Door,Auto,Auto,binary_sensor.door,,door,active_color"
+                               "|PR,,Presence,Auto,Auto,binary_sensor.presence,,,active_color";
+  assert(writer.append_button(1, reinterpret_cast<const uint8_t*>(folder.data()),
+                              folder.size()) == PanelConfigStatus::OK);
+  assert(writer.append_subpage(1, reinterpret_cast<const uint8_t*>(children.data()),
+                               children.size()) == PanelConfigStatus::OK);
+  const uint8_t order = '1';
+  assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
+                               &order, 1) == PanelConfigStatus::OK);
+  assert(writer.finish(&document.size) == PanelConfigStatus::OK);
+  h.apply(document);
+
+  auto *button = h.widgets[0].button;
+  const auto report = [&](const char *entity, const char *state, bool lit) {
+    coordinator.report(entity, "", state);
+    h.scene->loop();
+    assert(lv_obj_has_state(button, LV_STATE_CHECKED) == lit);
+  };
+  assert(!lv_obj_has_state(button, LV_STATE_CHECKED));
+  report("sensor.mode", "on", false);
+  report("binary_sensor.motion", "on", true);
+  report("binary_sensor.motion", "off", false);
+  report("binary_sensor.motion", "on", true);
+  report("switch.hidden", "on", true);
+  report("binary_sensor.motion", "unavailable", true);
+  report("switch.hidden", "off", false);
+  report("binary_sensor.door", "on", true);
+  report("binary_sensor.door", "off", false);
+  report("binary_sensor.presence", "on", true);
+  report("binary_sensor.presence", "off", false);
+}
+
 void auto_light_icons() {
   Document doc(Harness::limits, "light.room;Lamp;Auto;Auto;;;light_switch;;", "9,2,3,4,5,6,7,8,1");
   Harness h; h.apply(doc);
@@ -823,6 +911,40 @@ void clock_covers_dashboard_until_wake() {
   cover.restore();
   assert(espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(screen));
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(screen, false);
+}
+
+void sensor_history_requests() {
+  Harness h;
+  const Document doc(Harness::limits,
+      ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/bars///",
+      "1,2,3,4,5,6,7,8,9", ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/line///",
+      "~B,1|S,,Power,Auto,Auto,sensor.power,W,1,sensor_graph=6/line///");
+  h.apply(doc);
+  // Line and Bars on the same timeline share a request. The hidden page
+  // needs its own window. Neither depends on a live reading.
+  lv_tick_inc(2500);
+  h.scene->loop();
+  assert(h.platform.history_windows == std::vector<unsigned>{1});
+  lv_tick_inc(1000);
+  h.scene->loop();
+  lv_tick_inc(1000);
+  h.scene->loop();
+  assert((h.platform.history_windows == std::vector<unsigned>{1, 6}));
+  const auto now = std::time(nullptr);
+  const auto payload = "9,12" + std::string(58, ',');
+  assert(!h.scene->sensor_history("sensor.power", 1, "invalid", payload));
+  assert(!h.scene->sensor_history("sensor.power", 1, std::to_string(now - 60), payload));
+  assert(!h.scene->sensor_history("sensor.power", 1, std::to_string(now + 60), payload));
+  assert(h.scene->sensor_history("sensor.power", 1, std::to_string(now), payload));
+  assert(h.scene->sensor_history("sensor.power", 6, std::to_string(now), payload + std::string(12, ',')));
+  assert(h.scene->reconfigure({6, 2}, h.theme));
+  h.scene->loop();
+  lv_tick_inc(3000);
+  h.scene->loop();
+  assert((h.platform.history_windows == std::vector<unsigned>{1, 6}));
+  lv_tick_inc(300000);
+  h.scene->loop();
+  assert((h.platform.history_windows == std::vector<unsigned>{1, 6, 1}));
 }
 
 void dimmed_cards_update_with_input_blocked() {
@@ -2147,6 +2269,8 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "docked"}}, "", "cleaning", "", "", ""},
     {{"Robot Battery", {"vacuum.example", "Robot Battery", "Auto", "Auto", "dock", "", "vacuum", "", "supporting_information=battery"}}, "vacuum.example",
      {{"", "docked"}, {"battery_level", "60"}}, "battery_level", "85", "60%", "85%", ""},
+    {{"Temperature and humidity", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=temperature_humidity"}}, "weather.example",
+     {{"", "cloudy"}, {"temperature", "17"}, {"temperature_unit", "°C"}, {"humidity", "65"}}, "humidity", "70", "17 °C / 65 %", "17 °C / 70 %", ""},
     {{"Feels Like", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=apparent_temperature"}}, "weather.example",
      {{"", "cloudy"}, {"apparent_temperature", "16"}, {"temperature_unit", "°C"}}, "", "unavailable", "16 °C", "--", ""},
     {{"Custom condition", {"weather.example", "Partly Cloudy Night", "Auto", "Auto", "", "", "weather", "", "supporting_information=humidity"}}, "weather.example",
@@ -2619,7 +2743,7 @@ void selected_scene_write_admission() {
   h.scene->loop();h.scene->loop();
   // Verify both sides of the S3 limit with the same camera and cover art.
   // A malformed document or a blanket refusal must not pass this test.
-  const auto prepare_images = [&](bool extra_camera) {
+  const auto prepare_images = [&](std::string_view extra_card) {
     PanelConfigWriter images(candidate.bytes.data(), candidate.bytes.size());
     assert(images.begin() == PanelConfigStatus::OK);
     assert(images.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
@@ -2630,8 +2754,8 @@ void selected_scene_write_admission() {
     };
     button(1, "camera.one;Image;Auto;Auto;;;image;;");
     button(2, "media_player.art;Art;Auto;Auto;cover_art;;media;;");
-    if (extra_camera) button(3, "camera.two;Other;Auto;Auto;;;image;;");
-    const std::string_view order = extra_camera ? "1,2,3" : "1,2";
+    if (!extra_card.empty()) button(3, extra_card);
+    const std::string_view order = extra_card.empty() ? "1,2" : "1,2,3";
     assert(images.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
                                  reinterpret_cast<const uint8_t*>(order.data()), order.size()) ==
            PanelConfigStatus::OK);
@@ -2639,11 +2763,16 @@ void selected_scene_write_admission() {
     return h.scene->prepare_write(1, candidate.bytes.data(), candidate.size);
   };
   const auto image_reserved=h.counted.memory().reserved_bytes,image_subscriptions=coordinator.entries.size();
-  assert(prepare_images(false));
+  assert(prepare_images({}));
   h.scene->discard_prepared();
-  assert(!prepare_images(true) && h.scene->preparation_capacity_exceeded());
-  assert(!h.scene->preparation_allocation_failed());
-  assert(h.scene->active().generation()==18&&h.counted.memory().reserved_bytes==image_reserved&&coordinator.entries.size()==image_subscriptions);
+  for (std::string_view extra_card : {
+           "camera.two;Other;Auto;Auto;;;image;;",
+           "camera.front;Camera;Auto;Auto;indicator;;subpage;;subpage_kind=image",
+           "camera.radar;Radar;Auto;Auto;indicator;;subpage;;subpage_kind=weather,weather_radar"}) {
+    assert(!prepare_images(extra_card) && h.scene->preparation_capacity_exceeded());
+    assert(!h.scene->preparation_allocation_failed());
+    assert(h.scene->active().generation()==18&&h.counted.memory().reserved_bytes==image_reserved&&coordinator.entries.size()==image_subscriptions);
+  }
 }
 
 void radar_frames_and_screen_off() {
@@ -2892,6 +3021,9 @@ int main(int argc,char** argv) {
   } else if(subpage_modes) {
     local_relay_input_during_ha_outage<P4_86>();  // Waveshare P4-86
     local_relay_input_during_ha_outage<S3_4848>();  // Guition 4848S040
+    hidden_state_does_not_redraw_home<S3_4848>(true);
+    hidden_state_does_not_redraw_home<P4_7_INCH>(true);
+    binary_sensor_subpage_indicator();
     subpage_indicator_presets();
     subpage_chevron_appearance<P4_7_INCH>();  // 7-inch Guition
     subpage_chevron_appearance<P4_86>();  // 4-inch P4-86
@@ -2934,6 +3066,7 @@ int main(int argc,char** argv) {
     buffered_grid_taps<S3_4848>();
     switch_press_routing();
     clock_covers_dashboard_until_wake();
+    sensor_history_requests();
     dimmed_cards_update_with_input_blocked();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<S3_4848>();

@@ -9,6 +9,23 @@
 
 namespace esphome::socket {
 inline int last_server_fd = -1;
+inline unsigned ready_calls = 0;
+// Darwin delivers loopback UDP asynchronously. Ensure the whole burst has
+// reached the receive queue before testing how many packets a loop handles.
+inline void wait_for_datagrams(int count) {
+#ifdef SO_NUMRCVPKT
+  for (int i = 0; i < 200; ++i) {
+    int queued = 0;
+    socklen_t size = sizeof(queued);
+    assert(::getsockopt(last_server_fd, SOL_SOCKET, SO_NUMRCVPKT, &queued, &size) == 0);
+    if (queued >= count) return;
+    usleep(1000);
+  }
+  assert(false && "The DNS test burst did not reach the loopback socket");
+#else
+  (void) count;
+#endif
+}
 class Socket {
  public:
   explicit Socket(int domain, int type, int protocol) : fd_(::socket(domain, type, protocol)) {
@@ -36,7 +53,11 @@ class Socket {
     }
     return ::bind(this->fd_, reinterpret_cast<sockaddr *>(&local), size);
   }
-  bool ready() const { pollfd fd{this->fd_, POLLIN, 0}; return ::poll(&fd, 1, 100) > 0; }
+  bool ready() const {
+    ++ready_calls;
+    pollfd fd{this->fd_, POLLIN, 0};
+    return ::poll(&fd, 1, 100) > 0;
+  }
   ssize_t sendto(const void *data, size_t size, int flags, const sockaddr *address, socklen_t length) {
     return ::sendto(this->fd_, data, size, flags, address, length);
   }

@@ -564,15 +564,10 @@ inline bool send_slider_action(const std::string &entity_id, int value, bool cov
     snprintf(buf, sizeof(buf), "%d", value);
     ha_action_add_data(req, cover_tilt ? "tilt_position" : "position", buf);
   } else if (is_fan_entity(entity_id)) {
-    if (value == 0) {
-      if (!ha_action_begin(req, "fan.turn_off", false, 1)) return false;
-      ha_action_add_entity(req, entity_id);
-    } else {
-      if (!ha_action_begin(req, "fan.turn_on", false, 2)) return false;
-      ha_action_add_entity(req, entity_id);
-      snprintf(buf, sizeof(buf), "%d", value);
-      ha_action_add_data(req, "percentage", buf);
-    }
+    if (!ha_action_begin(req, "fan.set_percentage", false, 2)) return false;
+    ha_action_add_entity(req, entity_id);
+    snprintf(buf, sizeof(buf), "%d", value);
+    ha_action_add_data(req, "percentage", buf);
   } else if (espcontrol::number_slider::has_domain(entity_id, "light") && value == 0) {
     if (!ha_action_begin(req, "light.turn_off", false, 1)) return false;
     ha_action_add_entity(req, entity_id);

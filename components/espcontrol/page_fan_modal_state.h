@@ -3,6 +3,7 @@
 #include <array>
 
 #include "bounded_percent_state.h"
+#include "fan_speed_step.h"
 #include "modal_callback_dispatch.h"
 #include "page_entity_state_runtime.h"
 #include "page_lvgl_dispatch.h"
@@ -91,14 +92,9 @@ void pull_fan_modal_context(FanCardCtx& ctx, PageEntityStateRuntime& graph, Conf
         }
         break;
       }
-      case 4: {
-        uint8_t percent;
-        if (parse_bounded_percent(short_text, percent) && percent > 0) {
-          ctx.percentage_step = percent;
-          ctx.percentage_step_known = true;
-        }
+      case 4:
+        ctx.percentage_step = parse_fan_speed_step(text);
         break;
-      }
       case 5: {
         bool parsed = false;
         ctx.oscillation_known = fan_parse_bool_value(std::string(short_text), parsed);

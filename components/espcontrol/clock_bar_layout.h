@@ -10,13 +10,14 @@ namespace espcontrol::clockbar {
 constexpr size_t MAX_ITEMS = 12;
 constexpr size_t MAX_BYTES = 4096;
 
-enum class DatePart : uint8_t { None, Day, Month, Year };
-using DateParts = std::array<DatePart, 3>;
+enum class DatePart : uint8_t { None, Day, Month, Year, Weekday };
+using DateParts = std::array<DatePart, 4>;
 constexpr DateParts DEFAULT_DATE_PARTS{DatePart::Day, DatePart::Month};
 struct LocalDate {
   int day = 0;
   int month = 0;
   int year = 0;
+  int day_of_week = 0;  // ESPTime uses 1 for Sunday through 7 for Saturday.
 };
 
 struct Element {
@@ -39,12 +40,14 @@ inline DatePart date_part_from_name(std::string_view name) {
   if (name == "day") return DatePart::Day;
   if (name == "month") return DatePart::Month;
   if (name == "year") return DatePart::Year;
+  if (name == "weekday") return DatePart::Weekday;
   return DatePart::None;
 }
 inline std::string format_date(const LocalDate &date, const DateParts &parts) {
   static constexpr const char *months[] = {
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
   };
+  static constexpr const char *weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   if (date.day < 1 || date.day > 31 || date.month < 1 || date.month > 12 || date.year < 1) return "--";
   std::string text;
   for (const auto part : parts) {
@@ -54,6 +57,10 @@ inline std::string format_date(const LocalDate &date, const DateParts &parts) {
       case DatePart::Day: text += std::to_string(date.day); break;
       case DatePart::Month: text += months[date.month - 1]; break;
       case DatePart::Year: text += std::to_string(date.year); break;
+      case DatePart::Weekday:
+        if (date.day_of_week < 1 || date.day_of_week > 7) return "--";
+        text += weekdays[date.day_of_week - 1];
+        break;
       case DatePart::None: break;
     }
   }
