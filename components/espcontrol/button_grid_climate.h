@@ -2439,8 +2439,7 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
 
   ui.menu_close_btn = control_modal_create_round_button(ui.panel, 32, "\U000F0156", ctx->icon_font,
     theme_display_color(current_theme().border), theme_display_color(current_theme().surface_primary), ctx->width_compensation_percent);
-  lv_obj_set_style_bg_opa(ui.menu_close_btn, LV_OPA_TRANSP, LV_PART_MAIN);
-  lv_obj_set_style_border_width(ui.menu_close_btn, 0, LV_PART_MAIN);
+  control_modal_style_chrome_button(ui.menu_close_btn, shell.layout, true);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.menu_close_btn, true);
   bind_navigation_button_action(ui.menu_close_btn, [](lv_event_t *) {
     climate_hide_action_menu();

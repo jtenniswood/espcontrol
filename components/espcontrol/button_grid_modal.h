@@ -946,6 +946,9 @@ inline void control_modal_style_chrome_button(lv_obj_t *btn,
   lv_obj_set_style_radius(btn, layout.back_size / 2, LV_PART_MAIN);
   if (top_right) lv_obj_align(btn, LV_ALIGN_TOP_RIGHT, -layout.inset, layout.inset);
   else control_modal_apply_back_button_layout(btn, layout);
+
+  // Stay within the clearance reserved between the button and the tab frame.
+  lv_obj_set_ext_click_area(btn, layout.inset / 2);
 }
 
 inline void control_modal_style_translucent_chrome_button(lv_obj_t *btn) {
