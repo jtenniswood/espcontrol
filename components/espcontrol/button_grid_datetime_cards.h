@@ -1,4 +1,5 @@
 #pragma once
+#include "date_locales_generated.h"
 
 #include "external_memory_allocator.h"
 #include "calendar_state_events.h"
@@ -114,13 +115,13 @@ inline void apply_calendar_card_text(const CalendarCardRef &ref,
       format_clock_time_without_suffix(value_buf, sizeof(value_buf),
                                        state.hour, state.minute, state.use_12h);
       value_text = value_buf;
-      snprintf(label_buf, sizeof(label_buf), "%d %s", state.day, calendar_month_name(state.month));
+      snprintf(label_buf, sizeof(label_buf), "%d%s %s", state.day, date_locale().suffix, calendar_month_name(state.month));
       label_text = label_buf;
     }
   } else if (state.date_valid &&
              state.day >= 1 && state.day <= 31 &&
              state.month >= 1 && state.month <= 12) {
-    snprintf(value_buf, sizeof(value_buf), "%d", state.day);
+    snprintf(value_buf, sizeof(value_buf), "%d%s", state.day, date_locale().suffix);
     value_text = value_buf;
     label_text = calendar_month_name(state.month);
   }

@@ -39,6 +39,10 @@ namespace legacy_calendar_text {
 // @legacy-calendar-text
 }
 int main() {
+  set_espcontrol_language("de");
+  const PageCalendarState january{true, 1, 1, true, 12, 0, false};
+  assert(std::string(format_calendar_card(january, true, espcontrol_i18n).label) == "1. Januar");
+  assert(std::string(format_calendar_card(january, false, espcontrol_i18n).value) == "1.");
   for (const auto* language : {"en", "de", "fr", "ru", "pt-br", "he", "tr", "uk", "cs"}) {
     set_espcontrol_language(language);
     uint32_t random = 12345678;

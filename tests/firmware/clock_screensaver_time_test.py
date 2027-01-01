@@ -60,7 +60,7 @@ struct Switch { bool state = false; } clock_screensaver_show_date;
 constexpr int LV_OBJ_FLAG_HIDDEN = 1;
 void lv_obj_clear_flag(Widget *widget, int) { widget->hidden = false; }
 void lv_obj_add_flag(Widget *widget, int) { widget->hidden = true; }
-const char *espcontrol_i18n(const char *text) { return text; }
+#include "date_locales_generated.h"
 struct Setting { std::string state = "FFFFFF"; } schedule_clock_text_color;
 bool clock_format_12h = false;
 bool screensaver_sensor_presentation_active = false;
@@ -105,6 +105,10 @@ int main() {
   panel_time.value = {0, 0, true, 1, 1, 2027};
   time_update();
   assert(date.text == "1 January 2027");
+  set_espcontrol_language("de");
+  time_update();
+  assert(date.text == "1. Januar 2027");
+  set_espcontrol_language("en");
   clock_screensaver_show_date.state = false;
   time_update();
   assert(date.hidden);

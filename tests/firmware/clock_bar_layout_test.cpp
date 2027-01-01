@@ -36,6 +36,16 @@ int main() {
   assert(format_date({18, 12, 2026}, {DatePart::Month, DatePart::Day, DatePart::Year}) == "Dec 18 2026");
   assert(format_date({1, 1, 2027}, {DatePart::Year, DatePart::Day}) == "2027 1");
   assert(format_date({18, 12, 2026}, {DatePart::Month}) == "Dec");
+  for (const char *code : {"cs", "da", "de", "fi", "hu", "nb", "sk", "sl"}) {
+    set_espcontrol_language(code);
+    assert(format_date({1, 1, 2027}, {DatePart::Day}) == "1.");
+  }
+  set_espcontrol_language("de");
+  assert(format_date({1, 1, 2027}, DEFAULT_DATE_PARTS) == "1. Jan");
+  assert(format_date({4, 5, 2027, 3}, {DatePart::Weekday, DatePart::Day, DatePart::Month}) == "Di 4. Mai");
+  assert(format_date({31, 10, 2027}, DEFAULT_DATE_PARTS) == "31. Okt");
+  assert(format_date({18, 12, 2026}, {DatePart::Month, DatePart::Year}) == "Dez 2026");
+  set_espcontrol_language("en");
   assert(format_date({}, DEFAULT_DATE_PARTS) == "--");
   assert(format_date({1, 1, 2027, 6}, {DatePart::Weekday}) == "Fri");
   assert(format_date({1, 1, 2027, 6}, {DatePart::Weekday, DatePart::Day, DatePart::Month, DatePart::Year}) == "Fri 1 Jan 2027");

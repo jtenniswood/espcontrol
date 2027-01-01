@@ -1,3 +1,4 @@
+import { dateLocale } from "../model/date_locale";
 import type { AppState } from "../state/types";
 import { CARD_SIZE_LARGE, CARD_SIZE_SINGLE, CARD_SIZE_WIDE, cardSizeDefinition } from "../model/grid";
 import { cardContractOptionSpec } from "./config_option_core";
@@ -117,7 +118,7 @@ export function createConfigDateTimeOptionsFeature(dependencies: ConfigDateTimeO
                 else if (part.type === "month") month = part.value;
             }
             if (!day || !month) return { day: "--", month: "Date" };
-            return { day, month: dependencies.monthNameForIndex(Number(month) - 1) };
+            return { day: day + dateLocale(dependencies.state.language).suffix, month: dependencies.monthNameForIndex(Number(month) - 1) };
         }
         catch (_error) {
             return { day: "--", month: "Date" };
@@ -193,8 +194,6 @@ export function createConfigDateTimeOptionsFeature(dependencies: ConfigDateTimeO
         dateTimeModeOptionValues,
         defaultTimezoneCardEntity,
         metadata,
-        monthNameForIndex: dependencies.monthNameForIndex,
-        now: dependencies.now,
         normalizeDateTimeCardMode,
         setDateTimeCardMode,
         timezoneCardCityLabel,

@@ -1,4 +1,5 @@
 #pragma once
+#include "date_locales_generated.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -44,22 +45,19 @@ inline DatePart date_part_from_name(std::string_view name) {
   return DatePart::None;
 }
 inline std::string format_date(const LocalDate &date, const DateParts &parts) {
-  static constexpr const char *months[] = {
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-  };
-  static constexpr const char *weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  const auto &locale = date_locale();
   if (date.day < 1 || date.day > 31 || date.month < 1 || date.month > 12 || date.year < 1) return "--";
   std::string text;
   for (const auto part : parts) {
     if (part == DatePart::None) break;
     if (!text.empty()) text += ' ';
     switch (part) {
-      case DatePart::Day: text += std::to_string(date.day); break;
-      case DatePart::Month: text += months[date.month - 1]; break;
+      case DatePart::Day: text += std::to_string(date.day) + locale.suffix; break;
+      case DatePart::Month: text += locale.months[date.month - 1]; break;
       case DatePart::Year: text += std::to_string(date.year); break;
       case DatePart::Weekday:
         if (date.day_of_week < 1 || date.day_of_week > 7) return "--";
-        text += weekdays[date.day_of_week - 1];
+        text += locale.weekdays[date.day_of_week - 1];
         break;
       case DatePart::None: break;
     }
