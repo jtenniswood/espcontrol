@@ -101,8 +101,10 @@ void sensor_fields_and_modes() {
   assert(declarations(";;Auto;Auto;sensor.power;W;;1;").empty());
 }
 void actions_and_numeric_controls() {
-  for (const auto& entity : {std::pair<const char*, const char*>{"fan.room", "percentage"},
-                             {"light.room", "brightness"},
+  assert((declarations("fan.room;;Auto;Auto;;;fan_speed;;") ==
+          std::set<std::string>{"fan.room/", "fan.room/friendly_name", "fan.room/percentage",
+                                "fan.room/percentage_step"}));
+  for (const auto& entity : {std::pair<const char*, const char*>{"light.room", "brightness"},
                              {"cover.room", "current_position"}}) {
     assert(
         (declarations(std::string(entity.first) + ";;Auto;Auto;;;fan_speed;;") ==

@@ -5255,6 +5255,13 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     assert(actions.seeks == 0);
 
     assert(std::strcmp(lv_label_get_text(widgets[3].icon), "OPEN") == 0);
+    subscriptions.send("fan.room", "percentage_step", "10.0");
+    vertical_pointer(device, input, widgets[1].slider, 64, true);
+    vertical_pointer(device, input, widgets[1].slider, 64, false);
+    assert(actions.seeks == 1 && actions.seek_percent == 60);
+    assert(lv_slider_get_value(widgets[1].slider) == 60);
+    assert(std::string_view(lv_label_get_text(widgets[1].value)) == "60%");
+    actions.seeks = 0;
     vertical_pointer(device, input, widgets[1].slider, 0, true);
     vertical_pointer(device, input, widgets[1].slider, 0, false);
     assert(actions.seeks == 1 && actions.seek_percent == 0 && renderer.valid(actions.last));

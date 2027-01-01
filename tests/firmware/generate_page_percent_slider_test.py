@@ -21,6 +21,7 @@ struct SliderCtx {
  bool horizontal=false,inverted=false,logged_level=false,logged_state=false,numeric=false;
  lv_obj_t* value_sublabel=nullptr;
  int reported_percent=-1;
+ float fan_speed_step=0;
  bool percent_state_known=false,percent_slider_on=false;
  std::string numeric_state_text;
  bool available=true,numeric_state_known=false,dragging=false;

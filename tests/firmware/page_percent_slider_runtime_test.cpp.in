@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "fan_speed_step.h"
 #include "i18n_generated.h"
 #include "number_slider_policy.h"
 #include "page_percent_slider_runtime.h"
@@ -134,8 +135,17 @@ void parity() {
     slider.data = &context;
     subscribe_slider_state(&button, &icon, &slider, true, "OFF", "ON", entity,
                            kind == PagePercentSliderKind::COVER_TILT);
-    assert(legacy_bindings.size() == 2 && !legacy_bindings[0].attribute.empty() &&
-           legacy_bindings[1].attribute.empty());
+    const size_t level_index = fan ? 1 : 0;
+    assert(legacy_bindings.size() == level_index + 2 &&
+           legacy_bindings[level_index].attribute == PagePercentSliderRuntime::attribute(kind) &&
+           legacy_bindings.back().attribute.empty());
+    if (fan) {
+      assert(legacy_bindings.front().attribute == "percentage_step");
+      legacy_bindings.front().callback(esphome::StringRef("10.0"));
+      assert(snap_fan_speed(64, context.fan_speed_step) == 60);
+      legacy_bindings.front().callback(esphome::StringRef("unknown"));
+      assert(snap_fan_speed(64, context.fan_speed_step) == 64);
+    }
     constexpr const char* states[] = {"off", "on", "unknown", "unavailable", "", " OPEN ", "bad", "true"};
     constexpr const char* levels[] = {"0",  "1",   "0.0001", "50.5", "100",    "255",  "300",
                                       "-5", "NaN", "inf",    "bad",  "40tail", " 65 ", "unknown"};
@@ -144,7 +154,7 @@ void parity() {
       random = random * 1664525u + 1013904223u;
       const bool primary = (random & 1) != 0;
       const std::string value = primary ? states[(random >> 8) % 8] : levels[(random >> 8) % 14];
-      const auto& binding = legacy_bindings[primary ? 1 : 0];
+      const auto& binding = legacy_bindings[level_index + primary];
       binding.callback(esphome::StringRef(value));
       runtime.observed(17, entity, binding.attribute, value, false);
       const auto view = runtime.read({17, 0});
@@ -159,7 +169,7 @@ void parity() {
         assert(runtime.read({17, 0}).percent == preview && runtime.read({17, 0}).preview);
         assert(!runtime.read({17, 1}).preview);
         // The next identical valid report must still acknowledge the preview.
-        legacy_bindings[0].callback(esphome::StringRef("50"));
+        legacy_bindings[level_index].callback(esphome::StringRef("50"));
         runtime.observed(17, entity, PagePercentSliderRuntime::attribute(kind), "50", false);
         assert(!runtime.read({17, 0}).preview && runtime.read({17, 0}).percent == slider.value);
       }

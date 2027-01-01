@@ -3,6 +3,7 @@
 #include "lvgl_object_flags.h"
 
 #include "fan_control_modal_lifetime.h"
+#include "fan_speed_step.h"
 #include "modal_level_slider.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
@@ -43,8 +44,7 @@ struct FanCardCtx {
   bool direction_known = false;
   bool percentage_known = false;
   int percentage = 0;
-  bool percentage_step_known = false;
-  int percentage_step = 10;
+  float percentage_step = 0;
   bool supported_features_known = false;
   int supported_features = 0;
   bool dragging_speed = false;
@@ -547,9 +547,10 @@ inline void send_fan_step_action(FanCardCtx *ctx, bool increase) {
   if (!fan_modal_action_allowed(ctx)) return;
   if (fan_modal_managed(ctx) && !fan_speed_supported(ctx)) return;
   const char *service = increase ? "fan.increase_speed" : "fan.decrease_speed";
-  if (ctx->percentage_step_known && ctx->percentage_step > 0) {
+  const int step = static_cast<int>(std::round(ctx->percentage_step));
+  if (step > 0) {
     char buf[12];
-    snprintf(buf, sizeof(buf), "%d", ctx->percentage_step);
+    snprintf(buf, sizeof(buf), "%d", step);
     send_fan_action(ctx->entity_id, service, "percentage_step", buf);
   } else {
     send_fan_action(ctx->entity_id, service);
@@ -998,7 +999,9 @@ inline void fan_control_speed_input(lv_event_t *event) {
     return;
   }
   if (!ui.speed_slider.update(event, ctx->dragging_speed) || code != LV_EVENT_RELEASED) return;
-  ctx->percentage = ui.speed_slider.percent();
+  const int percent = espcontrol::snap_fan_speed(ui.speed_slider.percent(), ctx->percentage_step);
+  ui.speed_slider.set(percent);
+  ctx->percentage = percent;
   ctx->percentage_known = true;
   fan_control_refresh_card(ctx);
   send_fan_percentage_action(ctx, ctx->percentage);
@@ -1309,11 +1312,7 @@ inline void subscribe_fan_card_state(FanCardCtx *ctx) {
     std::function<void(esphome::StringRef)>(
       [ctx](esphome::StringRef value) {
         if (!fan_modal_context_current(ctx)) return;
-        int pct = 0;
-        if (slider_parse_pct(value, pct) && pct > 0) {
-          ctx->percentage_step = pct;
-          ctx->percentage_step_known = true;
-        }
+        ctx->percentage_step = espcontrol::parse_fan_speed_step({value.c_str(), value.size()});
       })
   );
   ha_subscribe_attribute(
