@@ -46,6 +46,11 @@ def main():
         if gap:
             missing[header.name] = gap
 
+    # The sliding forecast looks up its status icons by name in the full catalogue.
+    forecast_details = {"000F058C", "000F059D"}  # Water, Weather Windy
+    if forecast_details - glyph_codepoints:
+        missing["button_grid_weather_modal.h"] = forecast_details - glyph_codepoints
+
     if missing:
         print("ERROR: codepoint(s) used in C++ but missing from "
               f"{GLYPHS_YAML.relative_to(ROOT)}:")
