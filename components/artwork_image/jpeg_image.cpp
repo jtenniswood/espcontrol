@@ -269,7 +269,8 @@ static bool decode_p4_frame(const uint8_t *buffer, size_t size, int target_width
     // input, PPA output and CPU fallback never overlap with each other.
     const auto geometry = image_resize_geometry(info.width, info.height, target_width, target_height, cover);
     const size_t scratch = p4_direct_resize_step(info.width, info.height, geometry)
-        ? 0 : ScanlineResampler::workspace_size(std::min(target_width, geometry.content_width));
+        ? 0 : ScanlineResampler::workspace_size(std::min(target_width, geometry.content_width),
+                                               info.height, geometry.content_height);
     const uint64_t fallback_bytes = needs_resize ? display_bytes + scratch : 0;
     required = requested_output_size + std::max({uint64_t{size}, scaled_bytes, fallback_bytes}) + reserve_bytes;
   }
@@ -414,7 +415,8 @@ static bool resize_p4_frame(const P4JpegFrame &frame, const ImageResizeGeometry 
   }
 
   ScanlineResampler resampler;
-  const size_t workspace_size = ScanlineResampler::workspace_size(right - left);
+  const size_t workspace_size =
+      ScanlineResampler::workspace_size(right - left, frame.height, geometry.content_height);
   RAMAllocator<uint8_t> allocator{RAMAllocator<uint8_t>::ALLOC_EXTERNAL};
   uint8_t *workspace = allocator.allocate(workspace_size);
   if (!workspace) return false;
