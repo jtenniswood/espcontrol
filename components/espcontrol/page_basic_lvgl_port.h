@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl.h"
+#include "fan_speed_step.h"
 #include "lvgl_object_flags.h"
 
 #include <algorithm>
@@ -2660,9 +2661,16 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->paint_percent_feedback(*shell);
       return;
     }
-    const auto percent = lv_slider_get_value(port->widgets_[shell->index].slider);
+    const auto& definition = shell->definition->definition;
+    const ConfigurationHandle handle{origin.configuration, origin.card};
+    int percent = lv_slider_get_value(port->widgets_[shell->index].slider);
+    if (definition.percent_slider == PagePercentSliderKind::FAN) {
+      const auto step = port->state_.read_attribute(handle, definition.entity, "percentage_step");
+      if (step.status == PageEntityStatus::AVAILABLE)
+        percent = snap_fan_speed(percent, parse_fan_speed_step(step.value));
+    }
     if (percent < 0 || percent > 100 ||
-        !port->percent_slider_->preview({origin.configuration, origin.card}, static_cast<uint8_t>(percent))) {
+        !port->percent_slider_->preview(handle, static_cast<uint8_t>(percent))) {
       port->paint_percent_feedback(*shell);
       return;
     }

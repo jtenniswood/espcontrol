@@ -15,6 +15,7 @@
 #include "clock_bar.h"
 #include "media_volume_capability.h"
 #include "number_slider_policy.h"
+#include "fan_speed_step.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -112,6 +113,7 @@ struct SliderCtx {
   lv_timer_t *value_hold_timer = nullptr;
   int preview_position = 0;
   int reported_percent = -1;
+  float fan_speed_step = 0;
   bool percent_state_known = false;
   bool percent_slider_on = false;
   std::string numeric_state_text;
@@ -2622,6 +2624,11 @@ inline void setup_slider_visual(BtnSlot &s, const ParsedCfg &p, uint32_t on_colo
           slider_hold_released_value(c, val);
           send_numeric_slider_action(c->entity_id, value, metadata);
         } else {
+          if (c->fan_speed_step > 1) {
+            val = espcontrol::snap_fan_speed(val, c->fan_speed_step);
+            lv_slider_set_value(sl, val, LV_ANIM_OFF);
+            slider_update_ctx_fill(c, lv_obj_get_parent(sl), val);
+          }
           slider_hold_released_value(c, val);
           send_slider_action(c->entity_id, val, c->cover_tilt);
         }
@@ -2760,6 +2767,14 @@ inline void subscribe_slider_state(lv_obj_t *btn_ptr, lv_obj_t *icon_lbl,
         })
     );
   } else if (is_fan) {
+    if (sctx) {
+      ha_subscribe_attribute(
+        entity_id, std::string("percentage_step"),
+        std::function<void(esphome::StringRef)>([sctx](esphome::StringRef value) {
+          sctx->fan_speed_step = espcontrol::parse_fan_speed_step({value.c_str(), value.size()});
+        })
+      );
+    }
     ha_subscribe_attribute(
       entity_id, std::string("percentage"),
       std::function<void(esphome::StringRef)>(

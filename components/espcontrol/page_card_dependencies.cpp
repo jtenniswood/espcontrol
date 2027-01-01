@@ -74,7 +74,7 @@ class CardEmitter {
     if (starts(config.entity,"number.") || starts(config.entity,"input_number."))
       return attributes(config.entity,{"min","max","step","unit_of_measurement"});
     if (starts(config.entity,"cover.")) return pair(config.entity,tilt ? "current_tilt_position" : "current_position");
-    if (starts(config.entity,"fan.")) return pair(config.entity,"percentage");
+    if (starts(config.entity,"fan.")) return attributes(config.entity, {"percentage", "percentage_step"});
     if (starts(config.entity,"light.")) return pair(config.entity,"brightness");
     return true;
   }

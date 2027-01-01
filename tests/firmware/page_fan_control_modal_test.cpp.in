@@ -20,6 +20,7 @@ uint32_t& ha_subscription_generation();
 #include "climate_subscription_policy.h"
 #include "climate_target_logic.h"
 #include "fan_control_modal_lifetime.h"
+#include "fan_speed_step.h"
 #include "ha_read_coordinator.h"
 #include "page_card_dependencies.h"
 #include "page_entity_coordinator_adapter.h"
@@ -496,10 +497,24 @@ void test_controls() {
     assert(ui.speed_slider.percent() == 55 && sends == before_drag);
     lv_obj_send_event(track, LV_EVENT_PRESS_LOST, nullptr);
     assert(ui.speed_slider.percent() == (ui.active->on ? 38 : 0) && sends == before_drag);
-    lv_obj_send_event(track, LV_EVENT_PRESSED, nullptr);
-    ui.speed_slider.set(64);
-    lv_obj_send_event(track, LV_EVENT_RELEASED, nullptr);
-    assert(sends == before_drag + 1 && last_service == "fan.set_percentage" && last_value == "64");
+    const auto release_at = [&](int percent, int expected) {
+      const auto before = sends;
+      lv_obj_send_event(track, LV_EVENT_PRESSED, nullptr);
+      ui.speed_slider.set(percent);
+      lv_obj_send_event(track, LV_EVENT_RELEASED, nullptr);
+      assert(sends == before + 1 && last_service == "fan.set_percentage" &&
+             last_value == std::to_string(expected));
+      assert(ui.speed_slider.percent() == expected);
+    };
+    t.send("fan.room", "percentage_step", "10.0");
+    release_at(64, 60);
+    release_at(65, 70);
+    release_at(0, 0);
+    release_at(100, 100);
+    t.send("fan.room", "percentage_step", "33.333333333333336");
+    release_at(62, 66);
+    t.send("fan.room", "percentage_step", "unknown");
+    release_at(64, 64);
     t.send("fan.room", "percentage", "87");
     {
       espcontrol::ModalCallbackDispatchScope dispatch;
