@@ -19,7 +19,7 @@ export const CLOCK_BAR_CATALOG = {
 } as const;
 export type ClockBarType = keyof typeof CLOCK_BAR_CATALOG;
 export type ClockBarGroup = "left" | "middle" | "right";
-export const CLOCK_BAR_DATE_PARTS = ["day", "month", "year"] as const;
+export const CLOCK_BAR_DATE_PARTS = ["day", "month", "year", "weekday"] as const;
 export type ClockBarDatePart = (typeof CLOCK_BAR_DATE_PARTS)[number];
 export const DEFAULT_CLOCK_BAR_DATE_PARTS: readonly ClockBarDatePart[] = ["day", "month"];
 export interface ClockBarElement {

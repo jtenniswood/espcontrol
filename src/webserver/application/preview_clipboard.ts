@@ -22,7 +22,7 @@ import type { GridFeature } from "./grid";
 import type { NativePageTransfersFeature } from "./native_page_transfers";
 export interface PreviewClipboardDependencies {
     readonly nativeTransfers?: NativePageTransfersFeature;
-    readonly clockBar: Pick<ClockBarFeature, "layout" | "saveLayout" | "availableTypes" | "supportsDateParts">;
+    readonly clockBar: Pick<ClockBarFeature, "layout" | "saveLayout" | "availableTypes" | "supportsDateParts" | "supportsDateWeekday">;
     readonly configPersistence: ConfigPersistenceFeature;
     readonly document: Document;
     readonly layout: ApplicationLayoutState;
@@ -707,6 +707,8 @@ export function createPreviewClipboardFeature(
                     throw new Error("The code contains an element this device does not support.");
                 if (item.dateParts !== undefined && !dependencies.clockBar.supportsDateParts())
                     throw new Error("Update the device firmware before pasting custom Clock Bar date details.");
+                if (item.dateParts?.includes("weekday") && !dependencies.clockBar.supportsDateWeekday())
+                    throw new Error("Update the device firmware before pasting a Clock Bar date with Weekday.");
                 const { id } = createClockBarElement(item.type, item.group, items);
                 items.push({ ...item, id });
             }

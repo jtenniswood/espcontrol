@@ -87,8 +87,9 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     list.className = "sp-light-tab-list";
     field.append(legend, list);
 
-    const labels = { day: "Day", month: "Month", year: "Year" };
-    const order = [...initial, ...CLOCK_BAR_DATE_PARTS.filter(part => !initial.includes(part))];
+    const labels = { day: "Day", month: "Month", year: "Year", weekday: "Weekday" };
+    const supported = CLOCK_BAR_DATE_PARTS.filter(part => part !== "weekday" || clockBar.supportsDateWeekday());
+    const order = [...initial, ...supported.filter(part => !initial.includes(part))];
     const rows = order.map(part => {
       const controls = createReorderableToggleRow(document, {
         id: "sp-clockbar-date-" + part, label: labels[part], checked: initial.includes(part),

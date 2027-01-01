@@ -426,7 +426,7 @@ async function installRoutes(context, slug, options = {}) {
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
           clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported,
-            date_parts: options.clockBarState.datePartsSupported } : undefined,
+            date_parts: options.clockBarState.datePartsSupported, date_weekday: options.clockBarState.dateWeekdaySupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             preserves_inactive_records: nativeState.preservesInactiveRecords,
@@ -453,7 +453,7 @@ async function installRoutes(context, slug, options = {}) {
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
           clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported,
-            date_parts: options.clockBarState.datePartsSupported } : undefined,
+            date_parts: options.clockBarState.datePartsSupported, date_weekday: options.clockBarState.dateWeekdaySupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: false, write: false, document_versions: [] },
         }),
@@ -11202,8 +11202,8 @@ async function assertClockBarBackupDiscovery(browser) {
   }
 }
 
-async function assertClockBarDate(browser, testCase) {
-  const clockBar = { layout: { version: 1, items: [] }, posts: [], preview: null, dateSupported: true, datePartsSupported: true };
+async function assertClockBarDate(browser, testCase, dateWeekdaySupported) {
+  const clockBar = { layout: { version: 1, items: [] }, posts: [], preview: null, dateSupported: true, datePartsSupported: true, dateWeekdaySupported };
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport, timezoneId: "UTC" });
   await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
@@ -11263,31 +11263,38 @@ async function assertClockBarDate(browser, testCase) {
     await date.click({ button: "right" });
     await page.locator(".sp-clockbar-menu").getByRole("button", { name: "Edit Element", exact: true }).click();
     const details = overlay.getByRole("group", { name: "Date details" });
-    const day = details.getByRole("checkbox", { name: "Day" });
+    const day = details.getByRole("checkbox", { name: "Day", exact: true });
     const month = details.getByRole("checkbox", { name: "Month" });
     const year = details.getByRole("checkbox", { name: "Year" });
     assert(await day.isChecked() && await month.isChecked() && !await year.isChecked(), "Day and Month are shown by default");
+    const weekday = details.getByRole("checkbox", { name: "Weekday" });
+    if (!dateWeekdaySupported) {
+      assert.equal(await weekday.count(), 0, "older firmware only offers Day, Month and Year");
+      return;
+    }
+    assert.equal(await weekday.isChecked(), false, "Weekday is off by default");
     await details.getByText("Month", { exact: true }).click();
     await details.getByText("Day", { exact: true }).click();
     await overlay.getByRole("button", { name: "Save", exact: true }).click();
     await overlay.getByRole("alert").getByText("Choose at least one date detail.").waitFor();
     await details.getByText("Day", { exact: true }).click();
     await details.getByText("Year", { exact: true }).click();
+    await details.getByText("Weekday", { exact: true }).click();
     const dayRow = day.locator("xpath=../..");
     const yearRow = year.locator("xpath=../..");
     const order = () => details.locator(".sp-light-tab-label").allTextContents();
     await details.getByRole("button", { name: "Drag Year" }).dragTo(dayRow, { targetPosition: { x: 10, y: 2 } });
-    assert.deepEqual(await order(), ["Year", "Day", "Month"], "dragging the handle updates the draft order");
+    assert.deepEqual(await order(), ["Year", "Day", "Month", "Weekday"], "dragging the handle updates the draft order");
     await yearRow.getByRole("button", { name: "Move Year down" }).press("Enter");
-    assert.deepEqual(await order(), ["Day", "Year", "Month"], "the arrow buttons support keyboard reordering");
+    assert.deepEqual(await order(), ["Day", "Year", "Month", "Weekday"], "the arrow buttons support keyboard reordering");
     await yearRow.getByRole("button", { name: "Move Year up" }).press("Enter");
-    assert.deepEqual(await order(), ["Year", "Day", "Month"]);
+    assert.deepEqual(await order(), ["Year", "Day", "Month", "Weekday"]);
     await overlay.getByRole("button", { name: "Save", exact: true }).click();
     await overlay.waitFor({ state: "hidden" });
-    assert.deepEqual(clockBar.layout.items[0].dateParts, ["year", "day"]);
-    assert.equal(await dateValue.innerText(), "2026 18", "the preview shows the new order during the next live refresh");
-    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 480, readings: [{ width: 71, text: "2026 19" }] };
-    await page.waitForFunction(() => document.querySelector('[data-clockbar-item] .sp-clockbar-value')?.textContent === "2026 19");
+    assert.deepEqual(clockBar.layout.items[0].dateParts, ["year", "day", "weekday"]);
+    assert.equal(await dateValue.innerText(), "2026 18 Fri", "the preview shows the new order during the next live refresh");
+    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 480, readings: [{ width: 71, text: "2026 19 Sat" }] };
+    await page.waitForFunction(() => document.querySelector('[data-clockbar-item] .sp-clockbar-value')?.textContent === "2026 19 Sat");
   } finally { await context.close(); }
 }
 
@@ -11978,7 +11985,8 @@ async function assertEditableClockBar(browser, testCase) {
       return;
     }
     if (process.env.ESPCONTROL_CLOCK_BAR_ONLY === "1") {
-      await assertClockBarDate(browser, ACTIVE_CASES[0]);
+      await assertClockBarDate(browser, ACTIVE_CASES[0], true);
+      await assertClockBarDate(browser, ACTIVE_CASES[0], false);
       for (const testCase of ACTIVE_CASES) {
         const context = await browser.newContext({ viewport: testCase.viewport });
         await installRoutes(context, testCase.slug);

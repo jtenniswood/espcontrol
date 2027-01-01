@@ -142,6 +142,7 @@ export interface EditableClockBarConfig {
     layout: unknown;
     dateSupported: boolean;
     datePartsSupported: boolean;
+    dateWeekdaySupported: boolean;
 }
 
 /** Undefined confirms unsupported firmware; failed discovery throws so backups cannot mistake it for a legacy layout. */
@@ -164,6 +165,7 @@ export async function loadEditableClockBarLayout(
             layout: await response.json(),
             dateSupported: support.clock_bar.date === true,
             datePartsSupported: support.clock_bar.date_parts === true,
+            dateWeekdaySupported: support.clock_bar.date_weekday === true,
         };
     }
     throw new Error("Could not discover clock bar support.");
