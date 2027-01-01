@@ -148,6 +148,7 @@ export {
   normalizeScreensaverDimmedBrightness,
   normalizeTemperatureUnit,
   normalizeForecastOrder,
+  normalizeForecastLayout,
   normalizeTimeOfDay,
   scheduleModeOption,
   scheduleSensorActivationOption,

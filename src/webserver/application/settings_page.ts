@@ -10,6 +10,7 @@ import {
     normalizeLanguage,
     normalizeTemperatureUnit,
     normalizeForecastOrder,
+    normalizeForecastLayout,
     VOLUME_INCREMENT_OPTIONS,
     normalizeTimeOfDay,
     normalizeThemeMode,
@@ -470,6 +471,26 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         orderField.appendChild(orderSelect);
         tempBody.appendChild(orderField);
         els.setForecastOrder = orderSelect;
+        const layoutField = document.createElement("div");
+        layoutField.className = "sp-field";
+        layoutField.appendChild(fieldLabel("Forecast Layout", "sp-set-forecast-layout"));
+        const layoutSelect = document.createElement("select");
+        layoutSelect.className = "sp-select";
+        layoutSelect.id = "sp-set-forecast-layout";
+        for (const layout of ["Sliding", "Grid"]) {
+            const option = document.createElement("option");
+            option.value = layout;
+            option.textContent = layout;
+            layoutSelect.appendChild(option);
+        }
+        layoutSelect.value = state.forecastLayout;
+        layoutSelect.addEventListener("change", () => {
+            state.forecastLayout = normalizeForecastLayout(layoutSelect.value);
+            postSelect(entityName("screen_forecast_layout"), state.forecastLayout);
+        });
+        layoutField.appendChild(layoutSelect);
+        tempBody.appendChild(layoutField);
+        els.setForecastLayout = layoutSelect;
         syncTemperatureUi();
         var temperatureCard: any = makeCollapsibleCard("Temperature", tempBody, true);
         var ssBody: any = document.createElement("div");

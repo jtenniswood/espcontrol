@@ -11,6 +11,10 @@ export function normalizeForecastOrder(value: unknown): string {
   return order === "low/high" ? "Low/High" : "High/Low";
 }
 
+export function normalizeForecastLayout(value: unknown): "Sliding" | "Grid" {
+  return value === "Grid" ? "Grid" : "Sliding";
+}
+
 export function normalizeClockBarTemperatureEntities(value: unknown): string[] {
   const input = Array.isArray(value) ? value : String(value || "").split(/[|,\n]/);
   const out: string[] = [];
@@ -410,6 +414,7 @@ export interface BackupPanelSettingsState {
   timezone: string;
   temperatureUnit: string;
   forecastOrder: string;
+  forecastLayout: "Sliding" | "Grid";
   language: string;
   clockFormat: string;
   hasNtpServer1: boolean;
@@ -564,6 +569,7 @@ export function normalizeBackupPanelSettings(
     timezone: String(settings.timezone || current.timezone),
     temperatureUnit: normalizeTemperatureUnit(settings.temperature_unit),
     forecastOrder: normalizeForecastOrder(settings.forecast_order),
+    forecastLayout: normalizeForecastLayout(settings.forecast_layout),
     language: normalizeLanguage(settings.language || current.language),
     clockFormat,
     hasNtpServer1,

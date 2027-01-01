@@ -159,6 +159,10 @@ export const ENTITY_CATALOG = {
       "domain": "select",
       "name": "Screen: Forecast Order"
     },
+    "screen_forecast_layout": {
+      "domain": "select",
+      "name": "Screen: Forecast Layout"
+    },
     "indoor_temp_entity": {
       "domain": "text",
       "name": "Indoor Temp Entity"
@@ -857,6 +861,7 @@ export const ENTITY_CATALOG = {
       "screen_subpage_chevron",
       "screen_temperature_unit",
       "screen_forecast_order",
+      "screen_forecast_layout",
       "indoor_temp_entity",
       "outdoor_temp_entity",
       "screensaver_mode",

@@ -11,7 +11,7 @@
   "summary": {
     "deviceProfiles": 11,
     "cardTypes": 46,
-    "entityNames": 119,
+    "entityNames": 120,
     "icons": 505,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
@@ -8136,6 +8136,14 @@
         "key": "screen_forecast_order",
         "domain": "select",
         "name": "Screen: Forecast Order",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_forecast_layout",
+        "domain": "select",
+        "name": "Screen: Forecast Layout",
         "groups": [
           "settings"
         ]
