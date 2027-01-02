@@ -422,25 +422,12 @@ def firmware_subpage_modal_wiring_errors(root: Path) -> list[str]:
         ):
             errors.append("components/espcontrol/button_grid_grid.h: open fan control modals from subpage cards")
 
-    if not subpages_path.exists():
-        errors.append("components/espcontrol/button_grid_subpages.h: preserve light control tab options in subpages")
-        return errors
-
-    subpages_text = subpages_path.read_text(encoding="utf-8")
-    if (
-        'b.type == "light_control"' not in subpages_text
-        or "light_control_card_options_normalized(b.options)" not in subpages_text
-        or 'b.type == "fan_control"' not in subpages_text
-        or "fan_control_card_options_normalized(b.options)" not in subpages_text
-    ):
-        errors.append("components/espcontrol/button_grid_subpages.h: preserve light and fan control tab options in subpages")
-    unsupported_block = re.search(
-        r'if\s*\(\s*!b\.type\.empty\(\)(?P<body>.*?)\)\s*\{\s*\n\s*b\.options\.clear\(\);',
-        subpages_text,
-        re.S,
-    )
-    if unsupported_block is None or 'b.type != "light_control"' not in unsupported_block.group("body"):
-        errors.append("components/espcontrol/button_grid_subpages.h: keep light control options out of the unsupported-card cleanup")
+    # Both encodings use the home-card parser. The saved config tests exercise
+    # the actual light and fan tab values after normalization.
+    subpages_text = subpages_path.read_text(encoding="utf-8") if subpages_path.exists() else ""
+    if ("return normalize_subpage_btn(std::move(button));" not in subpages_text
+            or "return normalize_parsed_cfg(std::move(button));" not in subpages_text):
+        errors.append("components/espcontrol/button_grid_subpages.h: normalize subpage controls through the shared card parser")
 
     return errors
 
@@ -1232,6 +1219,10 @@ def expect_subpage_modal_wiring_errors(
     expected: tuple[str, ...],
     light_driver_text: str | None = None,
     fan_driver_text: str | None = None,
+    subpages_text: str = (
+        "return normalize_subpage_btn(std::move(button));\n"
+        "return normalize_parsed_cfg(std::move(button));\n"
+    ),
 ) -> None:
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -1288,16 +1279,7 @@ def expect_subpage_modal_wiring_errors(
             fan_driver, encoding="utf-8"
         )
         (path.parent / "button_grid_subpages.h").write_text(
-            'if (b.type == "light_control") {\n'
-            "  b.options = light_control_card_options_normalized(b.options);\n"
-            "}\n"
-            'if (b.type == "fan_control") {\n'
-            "  b.options = fan_control_card_options_normalized(b.options);\n"
-            "}\n"
-            'if (!b.type.empty() && b.type != "light_control" && !fan_card_type(b.type)) {\n'
-            "  b.options.clear();\n"
-            "}\n",
-            encoding="utf-8",
+            subpages_text, encoding="utf-8"
         )
 
         errors = firmware_subpage_modal_wiring_errors(root)
@@ -2110,6 +2092,12 @@ def run_self_test() -> int:
             "LightControlCtx *ctx = create_light_control_context();\n"
             "subscribe_light_control_state(ctx);\n"
         ),
+    )
+    expect_subpage_modal_wiring_errors(
+        "subpage controls bypass shared parser",
+        "",
+        ("normalize subpage controls through the shared card parser",),
+        subpages_text="return normalize_subpage_btn(std::move(button));",
     )
     expect_subpage_modal_wiring_errors(
         "subpage light modal click handler",
