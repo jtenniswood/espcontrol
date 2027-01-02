@@ -18,8 +18,9 @@ class ReadinessTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.work = Path(self.tmp.name) / "work"
-        self.temp = Path(self.tmp.name) / "temp"
+        root = Path(self.tmp.name).resolve()
+        self.work = root / "work"
+        self.temp = root / "temp"
         self.work.mkdir()
         self.temp.mkdir()
         self.hook = Path(self.tmp.name) / "cleanup.sh"
@@ -46,13 +47,13 @@ class ReadinessTests(unittest.TestCase):
             return "29.0.0"
         raise AssertionError(args)
 
-    def check(self):
+    def check(self, repository="owner/project", runner="github-runner-project"):
         with patch.dict(os.environ, self.env, clear=True), \
              patch.object(readiness, "command", side_effect=self.command), \
              patch.object(readiness, "is_socket", return_value=True), \
              patch.object(readiness.platform, "system", return_value="Linux"), \
              patch.object(readiness.platform, "machine", return_value="x86_64"):
-            readiness.verify("owner/project", "github-runner-project")
+            readiness.verify(repository, runner)
 
     def test_current_contract_passes_and_only_own_probes_removed(self):
         unrelated = self.temp / "unrelated"
@@ -64,6 +65,30 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(len(docker), 1)
         self.assertIn("version", docker[0])
         self.assertNotIn("run", docker[0])
+
+    def test_registered_runner_labels_pass(self):
+        registrations = {
+            "espcontrol-runner01-1": "runner01,espcontrol-runner01-1,github-runner-espcontrol-1",
+            "espcontrol-runner01-2": "runner01,espcontrol-runner01-2,github-runner-espcontrol-2",
+            "espcontrol-runner01-3": "runner01,espcontrol-runner01-3,github-runner-espcontrol-3",
+            "espcontrol-runner02-a": "runner02,espcontrol-runner02-a",
+            "espcontrol-runner02-b": "runner02,espcontrol-runner02-b",
+        }
+        self.env["GITHUB_REPOSITORY"] = "jtenniswood/espcontrol"
+        for runner, custom_labels in registrations.items():
+            self.env["ACTUAL_RUNNER_NAME"] = runner
+            for defaults in ("", "self-hosted,Linux,X64,"):
+                with self.subTest(runner=runner, default_labels=bool(defaults)):
+                    self.env["RUNNER_LABELS"] = defaults + "espcontrol,runner," + custom_labels
+                    self.check("jtenniswood/espcontrol", runner)
+
+    def test_missing_required_label_refused_even_with_other_labels(self):
+        for labels in ("runner,github-runner-project", "project,github-runner-project",
+                       "project,runner,other-instance", ""):
+            with self.subTest(labels=labels):
+                self.env["RUNNER_LABELS"] = "host-group," + labels
+                with self.assertRaisesRegex(RuntimeError, "Missing required runner labels"):
+                    self.check()
 
     def test_wrong_repository_or_runner_refused(self):
         for key in ["GITHUB_REPOSITORY", "ACTUAL_RUNNER_NAME", "ACTUAL_RUNNER_OS", "ACTUAL_RUNNER_ARCH"]:
