@@ -20,7 +20,8 @@ concurrency:
 
 jobs:
   cleanup:
-    name: Reclaim Runner Disk
+    # A matrix-derived name prevents GitHub appending the instance label.
+    name: ${{ matrix.runner && 'Reclaim Runner Disk' }}
     # Verified instance labels from the repository runner API, including the
     # runner01 instances used by the readiness canary. If runner01 is
     # consolidated without instance labels, keep a repo-labelled fallback
