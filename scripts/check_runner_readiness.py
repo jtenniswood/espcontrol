@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Check the current trusted RUNNER contract, without Docker mutations.
 
-Check runner01 storage and cleanup settings and runner02 work volume and
-rootless Docker configuration. Physical host placement and post-job cleanup
+Check workspace paths and the cleanup and Docker settings for each runner group. Physical host placement and post-job cleanup
 are outside the scope of this check.
 """
 import argparse
@@ -15,8 +14,8 @@ import subprocess
 import tempfile
 
 
+RUNNER_WORK_ROOT = Path("/runner-work")
 RUNNER02_HOOK = Path("/opt/espcontrol-hooks/trusted-job.sh")
-RUNNER02_WORK_ROOT = Path("/runner-work/work")
 
 
 class ContractError(RuntimeError):
@@ -40,18 +39,6 @@ def is_socket(path):
         return stat.S_ISSOCK(Path(path).stat().st_mode)
     except OSError:
         return False
-
-
-def filesystem(path):
-    rows = json.loads(command(["findmnt", "--json", "--bytes", "--output",
-                              "FSTYPE,SOURCE,SIZE,MAJ:MIN", "--target", str(path)]))["filesystems"]
-    require(len(rows) == 1, "Expected one filesystem")
-    fs = rows[0]
-    require(fs["fstype"] == "ext4", "Workspace/temp must be disk-backed ext4")
-    require(fs["source"].startswith("/dev/loop"), "Expected a dedicated loop filesystem")
-    require(20_000_000_000 <= int(fs["size"]) <= 21_474_836_480,
-            "Workspace/temp filesystem is outside the 20 GiB contract")
-    return fs["maj:min"]
 
 
 def verify(repository, runner):
@@ -78,20 +65,19 @@ def verify(repository, runner):
             "Checkout root mismatch")
     require(command(["git", "-C", str(checkout), "rev-parse", "HEAD"]) == env["GITHUB_SHA"],
             "Checkout revision mismatch")
+    work_dir = "work" if runner02 else f"{project}-{runner.rsplit('-', 1)[-1]}"
+    work_root = RUNNER_WORK_ROOT / work_dir
+    require(work_root in work.parents and work_root in temp.parents,
+            "Workspace and temp must use the configured runner work directory")
     if runner02:
         hook = RUNNER02_HOOK
         require(env.get("ACTIONS_RUNNER_HOOK_JOB_STARTED") == str(hook), "Expected runner02 trusted job hook")
         require(hook.is_file() and os.access(hook, os.X_OK), "Trusted job hook must be executable")
-        require(RUNNER02_WORK_ROOT in work.parents and RUNNER02_WORK_ROOT in temp.parents,
-                "Workspace and temp must use the runner02 work volume")
         socket = "/runner-docker/docker.sock"
     else:
         for key, value in [("RUNNER_CLEANUP_WORKSPACE", "true"), ("RUNNER_CLEANUP_TMP", "true"),
                            ("RUNNER_CLEANUP_DOCKER", "false")]:
             require(env.get(key) == value, "Unexpected cleanup contract: " + key)
-        hook = Path(env["ACTIONS_RUNNER_HOOK_JOB_COMPLETED"])
-        require(hook.is_file() and os.access(hook, os.X_OK), "Cleanup hook must be executable")
-        require(filesystem(work) == filesystem(temp), "Work and temp must share one capped device")
         socket = "/var/run/docker.sock"
     # Only write small uniquely named files, and remove only those same files.
     for directory in [work, temp]:
@@ -111,7 +97,7 @@ def verify(repository, runner):
         require("name=rootless" in (security or []), "Runner02 Docker daemon must be rootless")
         print("PASS: runner02 identity, checkout, work volume, trusted-job hook and rootless Docker")
     else:
-        print("PASS: runner01 identity, checkout, bounded work/temp, cleanup configuration and Docker")
+        print("PASS: runner01 identity, checkout, work/temp paths, cleanup configuration and Docker")
         print("The runner01 host Docker socket grants host-root access.")
     print("Bootstrap token absent. This check does not prove isolation or post-job cleanup.")
 

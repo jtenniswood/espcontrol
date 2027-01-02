@@ -24,6 +24,7 @@ jobs:
           - espcontrol-runner01-3
           - espcontrol-runner02-a
           - espcontrol-runner02-b
+    # GitHub must match the registered routing labels, including the exact instance.
     runs-on: [self-hosted, Linux, X64, espcontrol, runner, '${{ matrix.runner }}']
     timeout-minutes: 5
     steps:

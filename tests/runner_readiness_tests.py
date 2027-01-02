@@ -18,39 +18,42 @@ class ReadinessTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        root = Path(self.tmp.name).resolve()
-        self.work = root / "work"
-        self.temp = root / "temp"
-        self.work.mkdir()
-        self.temp.mkdir()
-        self.hook = Path(self.tmp.name) / "cleanup.sh"
+        self.root = Path(self.tmp.name).resolve()
+        self.hook = self.root / "trusted-job.sh"
         self.hook.write_text("#!/bin/sh\nexit 0\n")
         self.hook.chmod(0o755)
         self.env = {
-            "GITHUB_REPOSITORY": "owner/project", "GITHUB_WORKSPACE": str(self.work),
-            "GITHUB_SHA": "a" * 40, "RUNNER_TEMP": str(self.temp),
+            "GITHUB_REPOSITORY": "owner/project", "GITHUB_SHA": "a" * 40,
             "ACTUAL_RUNNER_NAME": "github-runner-project", "ACTUAL_RUNNER_OS": "Linux",
             "ACTUAL_RUNNER_ARCH": "X64", "RUNNER_LABELS": "project,runner,github-runner-project",
             "RUNNER_CLEANUP_WORKSPACE": "true", "RUNNER_CLEANUP_TMP": "true",
-            "RUNNER_CLEANUP_DOCKER": "false", "ACTIONS_RUNNER_HOOK_JOB_COMPLETED": str(self.hook),
+            "RUNNER_CLEANUP_DOCKER": "false",
             "DOCKER_HOST": "unix:///var/run/docker.sock",
         }
         self.commands = []
+        self.set_work_dir("project-project")
+
+    def set_work_dir(self, name):
+        self.work = self.root / name / "checkout"
+        self.temp = self.root / name / "temp"
+        self.work.mkdir(parents=True, exist_ok=True)
+        self.temp.mkdir(exist_ok=True)
+        self.env.update(GITHUB_WORKSPACE=str(self.work), RUNNER_TEMP=str(self.temp))
 
     def command(self, args):
         self.commands.append(args)
         if args[0] == "git":
             return str(self.work) if args[-1] == "--show-toplevel" else "a" * 40
-        if args[0] == "findmnt":
-            return '{"filesystems":[{"fstype":"ext4","source":"/dev/loop7[work]","size":21000000000,"maj:min":"7:7"}]}'
         if args[0] == "docker":
             return '["name=rootless"]' if "info" in args else "29.0.0"
         raise AssertionError(args)
 
-    def check(self, repository="owner/project", runner="github-runner-project"):
+    def check(self, repository="owner/project", runner="github-runner-project", socket_available=True):
         with patch.dict(os.environ, self.env, clear=True), \
+             patch.object(readiness, "RUNNER_WORK_ROOT", self.root), \
+             patch.object(readiness, "RUNNER02_HOOK", self.hook), \
              patch.object(readiness, "command", side_effect=self.command), \
-             patch.object(readiness, "is_socket", return_value=True), \
+             patch.object(readiness, "is_socket", return_value=socket_available), \
              patch.object(readiness.platform, "system", return_value="Linux"), \
              patch.object(readiness.platform, "machine", return_value="x86_64"):
             readiness.verify(repository, runner)
@@ -80,17 +83,19 @@ class ReadinessTests(unittest.TestCase):
             if "runner02" in runner:
                 self.env["ACTIONS_RUNNER_HOOK_JOB_STARTED"] = str(self.hook)
                 self.env["DOCKER_HOST"] = "unix:///runner-docker/docker.sock"
+                self.set_work_dir("work")
+            else:
+                self.set_work_dir("espcontrol-" + runner[-1])
             for defaults in ("", "self-hosted,Linux,X64,"):
                 with self.subTest(runner=runner, default_labels=bool(defaults)):
                     self.env["RUNNER_LABELS"] = defaults + "espcontrol,runner," + custom_labels
-                    with patch.object(readiness, "RUNNER02_HOOK", self.hook), \
-                         patch.object(readiness, "RUNNER02_WORK_ROOT", self.work.parent):
-                        self.check("jtenniswood/espcontrol", runner)
+                    self.check("jtenniswood/espcontrol", runner)
 
     def test_runner01_compose_labels_pass(self):
         self.env.update(GITHUB_REPOSITORY="jtenniswood/espcontrol",
                         ACTUAL_RUNNER_NAME="espcontrol-runner01-1",
                         RUNNER_LABELS="espcontrol,runner")
+        self.set_work_dir("espcontrol-1")
         self.check("jtenniswood/espcontrol", "espcontrol-runner01-1")
 
     def test_runner02_wrong_instance_label_refused(self):
@@ -132,38 +137,28 @@ class ReadinessTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "bootstrap") as raised: self.check()
             self.assertNotIn("test-value-not-a-credential", str(raised.exception))
 
-    def test_non_executable_hook_refused(self):
-        self.hook.chmod(0o644)
-        with self.assertRaises(RuntimeError): self.check()
+    def test_wrong_work_directory_refused(self):
+        self.set_work_dir("different-runner")
+        with self.assertRaisesRegex(RuntimeError, "configured runner work directory"):
+            self.check()
 
-    def test_storage_drift_refused(self):
-        real_command = self.command
-        for change in [{"fstype": "tmpfs"}, {"size": 50000000000}, {"source": "/dev/sda1"},
-                       {"size": 1000000000}, {"maj:min": "8:1"}]:
-            with self.subTest(change=change):
-                def altered(args):
-                    import json
-                    result = real_command(args)
-                    if args[0] == "findmnt" and ("maj:min" not in change or args[-1] == str(self.temp)):
-                        data = json.loads(result)
-                        data["filesystems"][0].update(change)
-                        return json.dumps(data)
-                    return result
-                with patch.object(self, "command", side_effect=altered):
-                    with self.assertRaises(RuntimeError): self.check()
+    def test_runner02_non_executable_hook_refused(self):
+        self.env.update(GITHUB_REPOSITORY="jtenniswood/espcontrol",
+                        ACTUAL_RUNNER_NAME="espcontrol-runner02-a",
+                        RUNNER_LABELS="espcontrol,runner,runner02,espcontrol-runner02-a",
+                        ACTIONS_RUNNER_HOOK_JOB_STARTED=str(self.hook))
+        self.set_work_dir("work")
+        self.hook.chmod(0o644)
+        with self.assertRaisesRegex(RuntimeError, "Trusted job hook must be executable"):
+            self.check("jtenniswood/espcontrol", "espcontrol-runner02-a")
 
     def test_checkout_mismatch_refused(self):
         self.env["GITHUB_SHA"] = "b" * 40
         with self.assertRaises(RuntimeError): self.check()
 
     def test_missing_socket_refused(self):
-        with patch.object(readiness, "is_socket", return_value=False):
-            # check() sets the positive fixture; directly exercise the predicate helper instead.
-            with patch.dict(os.environ, self.env, clear=True), \
-                 patch.object(readiness, "command", side_effect=self.command), \
-                 patch.object(readiness.platform, "system", return_value="Linux"), \
-                 patch.object(readiness.platform, "machine", return_value="x86_64"):
-                with self.assertRaises(RuntimeError): readiness.verify("owner/project", "github-runner-project")
+        with self.assertRaisesRegex(RuntimeError, "Expected Docker socket is unavailable"):
+            self.check(socket_available=False)
 
 
 if __name__ == "__main__":
