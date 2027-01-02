@@ -7879,9 +7879,14 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
   rows[row_count] = LV_GRID_TEMPLATE_LAST;
   lv_obj_set_size(page, 480, 480);
   lv_obj_set_grid_dsc_array(page, columns.data(), rows.data());
+  PageBasicTheme theme;
+  lv_style_t pressed_theme{};
+  lv_style_init(&pressed_theme);
+  lv_style_set_bg_color(&pressed_theme, lv_color_hex(theme.active));
   std::array<PageBasicWidgets, Slots> widgets{};
   for (auto& w : widgets) {
     w.button = lv_button_create(page);
+    lv_obj_add_style(w.button, &pressed_theme, LV_PART_MAIN | LV_STATE_PRESSED);
     w.fill = lv_obj_create(w.button);
     w.icon = lv_label_create(w.button);
     w.label = lv_label_create(w.button);
@@ -7889,7 +7894,6 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
     w.value = lv_label_create(w.sensor_container);
     w.unit = lv_label_create(w.sensor_container);
   }
-  PageBasicTheme theme;
   theme.red_percent = 80; theme.green_percent = 90; theme.blue_percent = 70;
   Actions<Slots> actions;
   {
@@ -7937,6 +7941,29 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
       verify(4, true, correct_display_color(0xEEDDCC, 80, 90, 70));
       verify(5, false, theme.active);
     };
+    subscriptions.send("switch.pale", "", "off");
+    renderer.update_visible();
+    auto* custom = widgets[4].button;
+    const auto active = correct_display_color(0xEEDDCC, 80, 90, 70);
+    const auto active_text = lv_color_hex(display_text_color_for_bg(active));
+    assert(!lv_obj_has_state(custom, LV_STATE_CHECKED));
+    const auto verify_pressed = [&] {
+      assert(lv_color_eq(lv_obj_get_style_bg_color(custom, LV_PART_MAIN), lv_color_hex(active)));
+      assert(lv_color_eq(lv_obj_get_style_text_color(widgets[4].label, LV_PART_MAIN), active_text));
+      assert(lv_color_eq(lv_obj_get_style_bg_grad_color(custom, LV_PART_MAIN),
+                         lv_color_hex(card_pattern_highlight_color(active))));
+    };
+    lv_obj_add_state(custom, LV_STATE_PRESSED);
+    lv_obj_send_event(custom, LV_EVENT_PRESSED, nullptr);
+    verify_pressed();
+    lv_obj_clear_state(custom, LV_STATE_PRESSED);
+    lv_obj_send_event(custom, LV_EVENT_RELEASED, nullptr);
+    assert(lv_color_eq(lv_obj_get_style_bg_color(custom, LV_PART_MAIN), lv_color_hex(theme.surface)));
+    assert(lv_color_eq(lv_obj_get_style_text_color(widgets[4].label, LV_PART_MAIN), lv_color_hex(theme.text)));
+    subscriptions.send("switch.pale", "", "on");
+    renderer.update_visible();
+    assert(lv_obj_has_state(custom, LV_STATE_CHECKED));
+    assert(lv_color_eq(lv_obj_get_style_bg_color(custom, LV_PART_MAIN), lv_color_hex(active)));
     const auto cycle = [&] {
       assert(renderer.open_page(store.card(1)->target));
       renderer.update_visible();
@@ -7964,6 +7991,7 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
   }
   assert(arena.live == 0);
   lv_obj_delete(page);
+  lv_style_reset(&pressed_theme);
   std::printf("%s: on-state patterns, corrected colours, plain/Back reuse, 1000 bounded navigation cycles\n", limits.device_profile);
 }
 

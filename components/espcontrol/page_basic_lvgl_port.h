@@ -1499,20 +1499,21 @@ class PageBasicLvglPort final:public PageRendererPort {
            definition.kind == BasicCardKind::IMAGE)
             ? theme_.sensor_surface
             : theme_.surface;
-    if(checked)background=definition.custom_on?correct(definition.on_color):definition.custom_off&&!definition.theme_active?correct(active_card_color(definition.off_color)):theme_.active;
+    const auto configured_on = definition.custom_on ? correct(definition.on_color)
+                               : definition.custom_off && !definition.theme_active
+                                   ? correct(active_card_color(definition.off_color))
+                                   : theme_.active;
+    if (checked) background = configured_on;
     if (value.sensor_color) background = correct(*value.sensor_color);
     const bool inline_qr = definition.kind == BasicCardKind::WIFI_QR && definition.qr_tile;
     if (inline_qr) background = 0xFFFFFF;
     const bool alarm_card = definition.kind == BasicCardKind::ALARM;
     const bool custom_pressed = has_pressed_color(definition);
-    uint32_t pressed_background = custom_pressed && !alarm_card
-                                      ? correct(darker_card_color(definition.off_color))
-                                      : background;
+    uint32_t pressed_background = background;
+    if (custom_pressed && !alarm_card)
+      pressed_background = definition.custom_on ? configured_on
+                                               : correct(darker_card_color(definition.off_color));
     if (alarm_card) {
-      const auto configured_on = definition.custom_on ? correct(definition.on_color)
-                                 : definition.custom_off && !definition.theme_active
-                                     ? correct(active_card_color(definition.off_color))
-                                     : theme_.active;
       pressed_background =
           alarm_card_on_color(definition.alarm.panel, value.alarm.history.triggered, configured_on);
       if (checked)
@@ -3424,7 +3425,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   static bool has_pressed_color(const BasicCardDefinition& definition) {
     return definition.kind == BasicCardKind::ALARM ||
-           (definition.custom_off && !definition.custom_on && !definition.theme_active &&
+           ((definition.custom_on || (definition.custom_off && !definition.theme_active)) &&
             !(definition.kind == BasicCardKind::WIFI_QR && definition.qr_tile));
   }
   static void event(lv_event_t *event) {
