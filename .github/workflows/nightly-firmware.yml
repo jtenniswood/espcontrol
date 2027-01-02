@@ -56,7 +56,7 @@ jobs:
           node-version: 26
 
       - name: Install dependencies
-        run: bash scripts/prune_actions_cache.sh --npm-ci
+        run: npm ci --prefer-offline
 
       - name: Install browser runtime
         run: bash scripts/install_actions_chromium.sh
