@@ -13,11 +13,16 @@
 
 // Review startup order and the lifetime of the mutable name fields each month.
 static_assert(ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 9, 0) &&
-                  ESPHOME_VERSION_CODE < VERSION_CODE(2027, 1, 0),
+                  ESPHOME_VERSION_CODE < VERSION_CODE(2027, 2, 0),
               "Review panel identity startup adapter for this ESPHome version");
 static_assert(std::is_same_v<decltype(esphome::App.get_name()), const esphome::StringRef &> &&
                   std::is_same_v<decltype(esphome::App.get_friendly_name()), const esphome::StringRef &>,
               "Panel identity requires stable name references");
+
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+extern "C" esphome::StringRef espcontrol_app_name;
+extern "C" esphome::StringRef espcontrol_app_friendly_name;
+#endif
 
 namespace espcontrol {
 PanelIdentity *panel_identity = nullptr;
@@ -109,9 +114,16 @@ void PanelIdentity::setup() {
     // Entity registration has already copied its original names/hashes. Rebind
     // only the application references, before any network/API component starts.
     // The underlying members are mutable; do not cast/write the string buffers.
-    const_cast<esphome::StringRef &>(esphome::App.get_name()) =
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+    auto &app_name = espcontrol_app_name;
+    auto &app_friendly_name = espcontrol_app_friendly_name;
+#else
+    auto &app_name = const_cast<esphome::StringRef &>(esphome::App.get_name());
+    auto &app_friendly_name = const_cast<esphome::StringRef &>(esphome::App.get_friendly_name());
+#endif
+    app_name =
         esphome::StringRef(running_hostname_.c_str(), running_hostname_.size());
-    const_cast<esphome::StringRef &>(esphome::App.get_friendly_name()) =
+    app_friendly_name =
         esphome::StringRef(running_friendly_.c_str(), running_friendly_.size());
   }
   ready_ = true;

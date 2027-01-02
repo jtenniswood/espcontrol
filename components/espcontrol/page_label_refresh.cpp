@@ -9,7 +9,8 @@
 #include <limits>
 #include <new>
 
-#if LVGL_VERSION_MAJOR != 9 || (LVGL_VERSION_MINOR != 5 && LVGL_VERSION_MINOR != 6) || LVGL_VERSION_PATCH != 0
+#if LVGL_VERSION_MAJOR != 9 || !((LVGL_VERSION_MINOR == 5 && LVGL_VERSION_PATCH == 0) || \
+                                (LVGL_VERSION_MINOR == 6 && LVGL_VERSION_PATCH <= 1))
 #error "Audit the pooled label refresh callback contract for this LVGL version"
 #endif
 

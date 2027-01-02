@@ -440,7 +440,12 @@ void EspControlApp::retry_configuration_compatibility() {
 
 void EspControlApp::setup() {
 #if defined(USE_WEBSERVER) && defined(USE_CAPTIVE_PORTAL)
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+  esphome::wifi::global_wifi_component->add_scan_results_callback(
+      esphome::bind_method<&WifiSettingsHandler::on_wifi_scan_results>(&WifiSettingsHandler::instance()));
+#else
   esphome::wifi::global_wifi_component->add_scan_results_listener(&WifiSettingsHandler::instance());
+#endif
 #endif
   screensaver_pin().setup();
   gpio_relays().setup(gpio_relay_pin_mask_);

@@ -6,6 +6,15 @@
 #include "esphome/core/application.h"
 #include "panel_identity.h"
 
+static void reset_application_names() {
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+  espcontrol_app_name = esphome::StringRef("original-panel-a1b2c3");
+  espcontrol_app_friendly_name = esphome::StringRef("Original panel a1b2c3");
+#else
+  esphome::App = esphome::Application{};
+#endif
+}
+
 int main() {
   espcontrol::PanelIdentity first;
   first.setup();
@@ -40,7 +49,7 @@ int main() {
   assert(!rebooted.save("bad\nname"));
   assert(rebooted.save(""));
   assert(rebooted.restart_required());
-  esphome::App = esphome::Application{};
+  reset_application_names();
   espcontrol::PanelIdentity cleared;
   cleared.setup();
   assert(cleared.target_hostname() == "original-panel-a1b2c3");
@@ -62,7 +71,7 @@ int main() {
   identity_flash.clear();
   has_data_partition = true;
   shared_full = true;
-  esphome::App = esphome::Application{};
+  reset_application_names();
   espcontrol::PanelIdentity dedicated;
   dedicated.setup();
   assert(dedicated.ready());
@@ -70,7 +79,7 @@ int main() {
   assert(initialized_partition.size == 16384);
   assert(dedicated.save("Office"));
   assert(identity_flash.empty());
-  esphome::App = esphome::Application{};
+  reset_application_names();
   espcontrol::PanelIdentity persisted;
   persisted.setup();
   assert(persisted.saved_name() == "Office");
@@ -80,13 +89,13 @@ int main() {
   // Migrate a previously saved shared-NVS name and keep it isolated afterward.
   identity_flash = dedicated_flash;
   dedicated_flash.clear();
-  esphome::App = esphome::Application{};
+  reset_application_names();
   espcontrol::PanelIdentity migrated;
   migrated.setup();
   assert(migrated.ready() && migrated.saved_name() == "Office");
   assert(!dedicated_flash.empty());
   assert(migrated.save(""));
-  esphome::App = esphome::Application{};
+  reset_application_names();
   espcontrol::PanelIdentity reset_name;
   reset_name.setup();
   assert(reset_name.saved_name().empty()); // Must not revive the legacy name.

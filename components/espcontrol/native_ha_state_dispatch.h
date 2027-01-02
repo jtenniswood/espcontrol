@@ -16,7 +16,7 @@
 static_assert((ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 10, 1) &&
                ESPHOME_VERSION_CODE < VERSION_CODE(2026, 11, 0)) ||
               (ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 1) &&
-               ESPHOME_VERSION_CODE < VERSION_CODE(2027, 1, 0)),
+               ESPHOME_VERSION_CODE < VERSION_CODE(2027, 2, 0)),
               "Review native HA subscriptions and dispatch for this ESPHome version");
 
 namespace espcontrol::ha::native_lookup {
@@ -39,7 +39,7 @@ inline Owner &owner() {
 using Subscription = esphome::api::APIServer::HomeAssistantStateSubscription;
 using RuntimeSubscriptions = std::vector<Subscription, EspControlExternalAllocator<Subscription>>;
 RuntimeSubscriptions &runtime_subscriptions();
-size_t stock_subscription_count(const esphome::api::APIServer &server);
+size_t stock_subscription_count(esphome::api::APIServer &server);
 #else
 inline const auto &runtime_subscriptions() {
   return esphome::api::global_api_server->get_state_subs();

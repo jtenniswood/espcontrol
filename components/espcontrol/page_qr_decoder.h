@@ -16,7 +16,8 @@
 #include "src/draw/lv_image_decoder_private.h"
 #endif
 
-#if LVGL_VERSION_MAJOR != 9 || (LVGL_VERSION_MINOR != 5 && LVGL_VERSION_MINOR != 6) || LVGL_VERSION_PATCH != 0
+#if LVGL_VERSION_MAJOR != 9 || !((LVGL_VERSION_MINOR == 5 && LVGL_VERSION_PATCH == 0) || \
+                                (LVGL_VERSION_MINOR == 6 && LVGL_VERSION_PATCH <= 1))
 #error "Audit QR row decoder ownership for the selected LVGL version"
 #endif
 

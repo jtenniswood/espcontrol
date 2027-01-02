@@ -125,6 +125,8 @@ class AsyncWebServerRequest {
   }
 
   http_method method() const { return static_cast<http_method>(this->req_->method); }
+  /// The undecoded path, without the query string, valid for the request lifetime.
+  StringRef encoded_url() const;
   static constexpr size_t URL_BUF_SIZE = CONFIG_HTTPD_MAX_URI_LEN + 1;  ///< Buffer size for url_to()
   /// Write URL (without query string) to buffer, returns StringRef pointing to buffer.
   /// URL is decoded (e.g., %20 -> space).
@@ -195,6 +197,10 @@ class AsyncWebServerRequest {
 #ifdef USE_WEBSERVER_OTA
   /// Run cleanup when this request ends, including interrupted uploads.
   void onDisconnect(std::function<void()> callback) { this->on_disconnect_ = std::move(callback); }
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+  /// Run after the successful OTA response's TCP connection closes.
+  void on_connection_close(void (*callback)(void *), void *context);
+#endif
 #endif
 
   operator httpd_req_t *() const { return this->req_; }

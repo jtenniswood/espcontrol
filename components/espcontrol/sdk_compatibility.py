@@ -4,7 +4,7 @@ import logging
 
 # First and last reviewed patch in each month. Keep the .0 exclusions for
 # October and November. Review the native adapters before adding a month.
-_REVIEWED = {(2026, 10): (1, 2), (2026, 11): (1, 3), (2026, 12): (0, 2)}
+_REVIEWED = {(2026, 10): (1, 2), (2026, 11): (1, 3), (2026, 12): (0, 2), (2027, 1): (0, 0)}
 
 
 def check_sdk_version(version):

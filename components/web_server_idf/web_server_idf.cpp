@@ -206,6 +206,23 @@ int nonblocking_send(httpd_handle_t hd, int sockfd, const char *buf, size_t buf_
 }
 }  // namespace
 
+#if defined(USE_WEBSERVER_OTA) && ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+namespace {
+// The HTTP server task owns this watch for the single active OTA upload.
+struct OtaConnectionClose {
+  httpd_handle_t server;
+  int socket;
+  void (*callback)(void *);
+  void *context;
+};
+OtaConnectionClose ota_connection_close{};
+}  // namespace
+
+void AsyncWebServerRequest::on_connection_close(void (*callback)(void *), void *context) {
+  ota_connection_close = {this->req_->handle, httpd_req_to_sockfd(this->req_), callback, context};
+}
+#endif
+
 void AsyncWebServer::safe_close_with_shutdown(httpd_handle_t hd, int sockfd) {
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
   AsyncStreamResponse::socket_closing(hd, sockfd);
@@ -230,6 +247,13 @@ void AsyncWebServer::safe_close_with_shutdown(httpd_handle_t hd, int sockfd) {
 
   // Always close - safe even if socket is already closed by network stack
   close(sockfd);
+#if defined(USE_WEBSERVER_OTA) && ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+  if (ota_connection_close.callback && ota_connection_close.server == hd && ota_connection_close.socket == sockfd) {
+    const auto watch = ota_connection_close;
+    ota_connection_close = {};
+    watch.callback(watch.context);
+  }
+#endif
 }
 
 void AsyncWebServer::end() {
@@ -476,12 +500,13 @@ size_t AsyncWebServerRequest::get_header_to(const char *name, std::span<char> bu
   return len;
 }
 
-StringRef AsyncWebServerRequest::url_to(std::span<char, URL_BUF_SIZE> buffer) const {
+StringRef AsyncWebServerRequest::encoded_url() const {
   const char *uri = this->req_->uri;
-  const char *query_start = strchr(uri, '?');
-  size_t uri_len = query_start ? static_cast<size_t>(query_start - uri) : strlen(uri);
-  size_t copy_len = std::min(uri_len, URL_BUF_SIZE - 1);
-  memcpy(buffer.data(), uri, copy_len);
+  return StringRef(uri, strcspn(uri, "?"));
+}
+
+StringRef AsyncWebServerRequest::url_to(std::span<char, URL_BUF_SIZE> buffer) const {
+  const size_t copy_len = this->encoded_url().copy(buffer.data(), URL_BUF_SIZE - 1);
   buffer[copy_len] = '\0';
   // Decode URL-encoded characters in-place (e.g., %20 -> space)
   size_t decoded_len = url_decode(buffer.data());

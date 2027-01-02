@@ -94,11 +94,16 @@ struct NativeBackend {
     // old listeners before enumerating the changed list. This public hook only
     // marks removal: APIServer closes it before advancing an obsolete cursor.
     // Diagnostic clients keep their sessions; never mutate active_clients here.
-    for (const auto &client : esphome::api::global_api_server->active_clients()) {
+    auto &server = *esphome::api::global_api_server;
+    for (const auto &client : server.active_clients()) {
       if (!client || client->is_marked_for_removal() || !client->is_authenticated()) continue;
       const char *name = client->get_name();
-      if (name != nullptr && std::strstr(name, "Home Assistant") != nullptr)
+      if (name != nullptr && std::strstr(name, "Home Assistant") != nullptr) {
         client->on_disconnect_response();
+#ifdef USE_API_IDLE_LOOP_OFF
+        server.enable_loop();  // Process the removal even if the client is idle.
+#endif
+      }
     }
   }
 };
