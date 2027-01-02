@@ -45,7 +45,7 @@ jobs:
   sync-icons:
     name: Sync Generated Icons
     if: github.event_name != 'pull_request'
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     permissions:
       contents: write
     outputs:
@@ -64,11 +64,7 @@ jobs:
           node-version: 26
 
       - name: Install dependencies
-        run: |
-          NPM_CACHE="${HOME}/.cache/espcontrol-actions/npm"
-          mkdir -p "${NPM_CACHE}"
-          npm ci --prefer-offline --cache "${NPM_CACHE}"
-          bash scripts/prune_actions_cache.sh "${NPM_CACHE}" "${ESPCONTROL_NPM_CACHE_MAX_MB}" --strategy reset
+        run: bash scripts/prune_actions_cache.sh --npm-ci
 
       - name: Generate icon outputs
         run: python3 scripts/build.py icons

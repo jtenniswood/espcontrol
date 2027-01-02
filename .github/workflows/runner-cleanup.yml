@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/runner-cleanup.yml'
       - 'scripts/reclaim_actions_disk.sh'
+      - 'scripts/prune_actions_cache.sh'
   schedule:
     - cron: '15 3 * * *'
   workflow_dispatch:
@@ -15,12 +16,26 @@ permissions:
 
 concurrency:
   group: runner-disk-cleanup
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   cleanup:
-    name: Reclaim Runner Disk
-    runs-on: self-hosted
+    # A matrix-derived name prevents GitHub appending the instance label.
+    name: ${{ matrix.runner && 'Reclaim Runner Disk' }}
+    # Verified instance labels from the repository runner API, including the
+    # runner01 instances used by the readiness canary. If runner01 is
+    # consolidated without instance labels, keep a repo-labelled fallback
+    # job and schedule host-side cleanup to cover every instance there.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - espcontrol-runner01-1
+          - espcontrol-runner01-2
+          - espcontrol-runner01-3
+          - espcontrol-runner02-a
+          - espcontrol-runner02-b
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner, '${{ matrix.runner }}']
     steps:
       - name: Prepare self-hosted workspace
         run: |
@@ -31,6 +46,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/reclaim_actions_disk.sh
+            scripts/prune_actions_cache.sh
           sparse-checkout-cone-mode: false
 
       - name: Select Docker command
@@ -44,7 +60,4 @@ jobs:
           fi
 
       - name: Reclaim runner disk
-        env:
-          ESPCONTROL_DOCKER_PRUNE_ALL_IMAGES: true
-          ESPCONTROL_DOCKER_PRUNE_VOLUMES: true
         run: bash scripts/reclaim_actions_disk.sh

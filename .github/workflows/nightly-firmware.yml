@@ -59,7 +59,7 @@ jobs:
         run: npm ci --prefer-offline
 
       - name: Install browser runtime
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/install_actions_chromium.sh
 
       - name: Check available memory
         run: |
