@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "fan_speed_step.h"
 #include "i18n_generated.h"
 #include "page_number_slider_runtime.h"
 struct lv_obj_t {

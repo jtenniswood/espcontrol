@@ -193,7 +193,8 @@ static void check_resize(int width, int height, int side, bool cover, bool direc
   for (bool big_endian : {false, true}) {
     std::vector<uint8_t> expected(side * side * 2, 0xa5), actual = expected;
     ScanlineResampler reference;
-    std::vector<uint8_t> scratch(ScanlineResampler::workspace_size(side));
+    std::vector<uint8_t> scratch(ScanlineResampler::workspace_size(
+        std::min(side, geometry.content_width), height, geometry.content_height));
     assert(reference.configure(width, height, geometry.content_width, geometry.content_height,
                                side, side, geometry.offset_x, geometry.offset_y,
                                scratch.data(), scratch.size()));
@@ -407,7 +408,7 @@ int main() {
   source_size = 128;
   const P4JpegTarget target{32, 32, false, false, true};
   // The 4:1 path still needs the general filter and must budget its scratch.
-  const size_t filtered_peak = 128 * 128 * 2 + 32 * 32 * 2 + ScanlineResampler::workspace_size(32);
+  const size_t filtered_peak = 128 * 128 * 2 + 32 * 32 * 2 + ScanlineResampler::workspace_size(32, 128, 32);
   {
     P4DecodedJpeg frame;
     available = {IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES + filtered_peak - 1, 128 * 128 * 2};

@@ -153,6 +153,22 @@ def generate() -> str:
             "  assert(subpage_image_hidden.options.empty());",
         )
     )
+    # Custom modal tabs must survive both legacy and compact subpage decoding.
+    for domain, tab in (("light", "brightness"), ("fan", "speed")):
+        card_type = domain + "_control"
+        options = domain + "_tabs=" + tab
+        for encoded in (
+            f"1,B|{domain}.room:Room:Auto:Auto:::{card_type}::{options}",
+            f"~1,B|{card_type},{domain}.room,Room,,,,,,{quote(options, safe='')}",
+        ):
+            lines.extend((
+                "  {",
+                f"    const auto buttons = parse_subpage_config({cpp_string(encoded)});",
+                "    assert(buttons.size() == 1);",
+                f"    assert(buttons[0].type == {cpp_string(card_type)});",
+                f"    assert(buttons[0].options == {cpp_string(options)});",
+                "  }",
+            ))
     # Custom colours must survive subpage normalization before becoming ParsedCfg.
     colour_cases = (
         ("card_off_color=#ff8c00,card_on_color=3F51B5", "FF8C00", "", ""),
