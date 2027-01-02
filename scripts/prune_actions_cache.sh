@@ -1,223 +1,113 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_PATH=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
+case "${1:-}" in
+  --self-test)
+    temp=$(mktemp -d)
+    trap 'rm -rf "$temp"' EXIT
+    export HOME="$temp/home"
+    unset npm_config_cache NPM_CONFIG_CACHE
+    cache="$HOME/.cache/espcontrol-actions/npm"
+    mkdir -p "$cache/_cacache/content-v2" "$temp/shared"
+    dd if=/dev/zero of="$cache/_cacache/content-v2/old" bs=1024 count=2048 2>/dev/null
+    touch -t 202401010000 "$cache/_cacache/content-v2/old"
+    touch "$cache/_cacache/content-v2/fresh" "$temp/shared/keep"
+    ln -s "$temp/shared" "$cache/_cacache/content-v2/linked"
+    ESPCONTROL_NPM_CACHE_MAX_MB=1 bash "$0"
+    test ! -e "$cache/_cacache/content-v2/old"
+    test -f "$cache/_cacache/content-v2/fresh"
+    test -f "$temp/shared/keep"
 
-usage() {
-  echo "Usage: $0 CACHE_PATH MAX_MB [--strategy oldest|reset] [--protect PATH ...]" >&2
-  echo "       $0 --self-test" >&2
-}
+    # An externally managed cache is left to its owner.
+    touch -t 202401010000 "$cache/_cacache/content-v2/fresh"
+    npm_config_cache="$temp/shared" ESPCONTROL_NPM_CACHE_MAX_MB=0 bash "$0"
+    test -f "$cache/_cacache/content-v2/fresh"
+    test -f "$temp/shared/keep"
 
-write_kb() {
-  local path=$1
-  local kb=$2
-  python3 - "$path" "$kb" <<'PY'
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-path.parent.mkdir(parents=True, exist_ok=True)
-path.write_bytes(b"x" * (int(sys.argv[2]) * 1024))
-PY
-}
-
-assert_exists() {
-  local path=$1
-  local label=$2
-  if [ ! -e "$path" ]; then
-    echo "::error::self-test failed: ${label} should exist" >&2
-    exit 1
-  fi
-}
-
-assert_missing() {
-  local path=$1
-  local label=$2
-  if [ -e "$path" ]; then
-    echo "::error::self-test failed: ${label} should have been removed" >&2
-    exit 1
-  fi
-}
-
-run_self_test() {
-  local tmp
-  tmp=$(mktemp -d)
-  SELF_TEST_TMP=$tmp
-  trap 'rm -rf "$SELF_TEST_TMP"' EXIT
-
-  local reset_cache="$tmp/reset"
-  write_kb "$reset_cache/remove.bin" 2048
-  write_kb "$reset_cache/keep/protected.bin" 1
-  bash "$SCRIPT_PATH" "$reset_cache" 1 --strategy reset --protect "$reset_cache/keep" >/dev/null
-  assert_missing "$reset_cache/remove.bin" "reset strategy unprotected entry"
-  assert_exists "$reset_cache/keep/protected.bin" "reset strategy protected entry"
-
-  local oldest_cache="$tmp/oldest"
-  write_kb "$oldest_cache/remove-first.bin" 2048
-  write_kb "$oldest_cache/remove-later.bin" 2048
-  write_kb "$oldest_cache/keep/protected.bin" 1
-  touch -t 202401010000 "$oldest_cache/remove-first.bin"
-  touch -t 202402010000 "$oldest_cache/remove-later.bin"
-  touch -t 202301010000 "$oldest_cache/keep"
-  bash "$SCRIPT_PATH" "$oldest_cache" 3 --strategy oldest --protect "$oldest_cache/keep" >/dev/null
-  assert_missing "$oldest_cache/remove-first.bin" "oldest strategy oldest unprotected entry"
-  assert_exists "$oldest_cache/remove-later.bin" "oldest strategy newer unprotected entry"
-  assert_exists "$oldest_cache/keep/protected.bin" "oldest strategy protected entry"
-
-  if bash "$SCRIPT_PATH" "$tmp/invalid" 1 --strategy unknown >/dev/null 2>&1; then
-    echo "::error::self-test failed: invalid strategy should fail" >&2
-    exit 1
-  fi
-
-  echo "Cache pruning self-tests passed."
-}
-
-if [ "${1:-}" = "--self-test" ]; then
-  run_self_test
-  exit 0
-fi
-
-if [ "$#" -lt 2 ]; then
-  usage
-  exit 2
-fi
-
-CACHE_PATH=$1
-MAX_MB=$2
-shift 2
-
-STRATEGY=oldest
-PROTECTED_PATHS=()
-
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --strategy)
-      if [ "$#" -lt 2 ]; then
-        usage
-        exit 2
-      fi
-      STRATEGY=$2
-      shift 2
-      ;;
-    --protect)
-      if [ "$#" -lt 2 ]; then
-        usage
-        exit 2
-      fi
-      PROTECTED_PATHS+=("$2")
-      shift 2
-      ;;
-    *)
-      usage
-      exit 2
-      ;;
-  esac
-done
-
-case "$MAX_MB" in
-  ''|*[!0-9]*)
-    echo "::error::MAX_MB must be a positive integer"
-    exit 2
+    # A symlink in the private cache path must never redirect pruning.
+    mv "$cache" "$temp/former-cache"
+    ln -s "$temp/shared" "$cache"
+    ESPCONTROL_NPM_CACHE_MAX_MB=0 bash "$0"
+    test -f "$temp/shared/keep"
+    echo "Cache pruning self-tests passed."
+    exit
     ;;
-esac
-
-case "$STRATEGY" in
-  oldest|reset) ;;
+  --npm-ci|'') ;;
   *)
-    echo "::error::Unknown cache pruning strategy: ${STRATEGY}"
+    echo "Usage: $0 [--npm-ci|--self-test]" >&2
     exit 2
     ;;
 esac
 
-mkdir -p "$CACHE_PATH"
-MAX_KB=$((MAX_MB * 1024))
-
-cache_size_kb() {
-  du -sk "$CACHE_PATH" 2>/dev/null | awk '{ print $1 + 0 }'
-}
-
-entry_mtime() {
-  if stat -c '%Y' "$1" >/dev/null 2>&1; then
-    stat -c '%Y' "$1"
-  else
-    stat -f '%m' "$1"
+install=${1:-}
+# Use the runner's shared cache directly and leave its retention to the host.
+if [ -n "${npm_config_cache:-${NPM_CONFIG_CACHE:-}}" ]; then
+  if [ "$install" = --npm-ci ]; then
+    npm ci --prefer-offline --cache "${npm_config_cache:-${NPM_CONFIG_CACHE}}"
   fi
-}
-
-is_protected() {
-  local entry=$1
-  local protected
-  if [ "${#PROTECTED_PATHS[@]}" -eq 0 ]; then
-    return 1
-  fi
-  for protected in "${PROTECTED_PATHS[@]}"; do
-    [ -n "$protected" ] || continue
-    case "$entry" in
-      "$protected"|"$protected"/*)
-        return 0
-        ;;
-    esac
-    case "$protected" in
-      "$entry"|"$entry"/*)
-        return 0
-        ;;
-    esac
-  done
-  return 1
-}
-
-remove_cache_contents() {
-  local entry
-  for entry in "$CACHE_PATH"/* "$CACHE_PATH"/.[!.]* "$CACHE_PATH"/..?*; do
-    [ -e "$entry" ] || continue
-    if is_protected "$entry"; then
-      continue
-    fi
-    rm -rf "$entry"
-  done
-}
-
-oldest_unprotected_entry() {
-  local entry
-  local oldest=
-  local oldest_mtime=
-  local mtime
-
-  for entry in "$CACHE_PATH"/* "$CACHE_PATH"/.[!.]* "$CACHE_PATH"/..?*; do
-    [ -e "$entry" ] || continue
-    if is_protected "$entry"; then
-      continue
-    fi
-    mtime=$(entry_mtime "$entry")
-    if [ -z "$oldest" ] || [ "$mtime" -lt "$oldest_mtime" ]; then
-      oldest=$entry
-      oldest_mtime=$mtime
-    fi
-  done
-
-  printf '%s\n' "$oldest"
-}
-
-CURRENT_KB=$(cache_size_kb)
-if [ "$CURRENT_KB" -le "$MAX_KB" ]; then
-  echo "Cache ${CACHE_PATH} is ${CURRENT_KB}KB, within ${MAX_KB}KB."
   exit 0
 fi
 
-echo "Cache ${CACHE_PATH} is ${CURRENT_KB}KB, pruning to ${MAX_KB}KB."
-
-if [ "$STRATEGY" = "reset" ]; then
-  remove_cache_contents
-else
-  while [ "$(cache_size_kb)" -gt "$MAX_KB" ]; do
-    ENTRY=$(oldest_unprotected_entry)
-    if [ -z "$ENTRY" ]; then
-      echo "::warning::Cache ${CACHE_PATH} is still above ${MAX_MB}MB, but only protected entries remain."
-      break
-    fi
-    rm -rf "$ENTRY"
-  done
+cache="$HOME/.cache/espcontrol-actions/npm"
+# A mounted .cache is fine. Only traverse the dedicated EspControl subtree.
+if [ -L "${cache%/*}" ] || [ -L "$cache" ]; then
+  echo "Skipping pruning of the redirected EspControl npm cache."
+  if [ "$install" = --npm-ci ]; then
+    npm ci --prefer-offline --cache "$cache"
+  fi
+  exit 0
 fi
+mkdir -p "$cache"
 
-FINAL_KB=$(cache_size_kb)
-echo "Cache ${CACHE_PATH} is now ${FINAL_KB}KB."
+# Keep fallback npm clients and maintenance mutually exclusive. Use Python's
+# flock so the same code also runs in local macOS tests.
+python3 - "$cache" "${ESPCONTROL_NPM_CACHE_MAX_MB:-512}" "$install" <<'PY'
+import fcntl
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import time
+
+cache = Path(sys.argv[1])
+limit = int(sys.argv[2]) * 1024 * 1024
+install = sys.argv[3] == "--npm-ci"
+
+# Lock the directory itself, so pruning can never remove the lock file.
+fd = os.open(cache, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+fcntl.flock(fd, fcntl.LOCK_EX)
+if install:
+    subprocess.run(["npm", "ci", "--prefer-offline", "--cache", str(cache)], check=True)
+
+cutoff = time.time() - 86400
+total = 0
+candidates = []
+for directory, _, names in os.walk(cache):
+    for name in names:
+        path = Path(directory, name)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            continue
+        total += info.st_size
+        if info.st_mtime < cutoff:
+            candidates.append((info.st_mtime, path, info))
+
+for _, path, previous in sorted(candidates):
+    if total <= limit:
+        break
+    try:
+        current = path.lstat()
+        if (current.st_ino, current.st_dev, current.st_mtime_ns) == (
+            previous.st_ino, previous.st_dev, previous.st_mtime_ns
+        ):
+            path.unlink()
+            total -= previous.st_size
+    except FileNotFoundError:
+        continue
+
+print(f"EspControl npm cache: {total // 1024} KiB after pruning entries older than one day.")
+PY

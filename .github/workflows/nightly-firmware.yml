@@ -56,10 +56,10 @@ jobs:
           node-version: 26
 
       - name: Install dependencies
-        run: npm ci --prefer-offline
+        run: bash scripts/prune_actions_cache.sh --npm-ci
 
       - name: Install browser runtime
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/install_actions_chromium.sh
 
       - name: Check available memory
         run: |

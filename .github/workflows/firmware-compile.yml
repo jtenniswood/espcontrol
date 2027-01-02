@@ -58,8 +58,8 @@ jobs:
     runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     strategy:
       fail-fast: false
-      # Limit concurrent toolchain and build storage on the Docker host.
-      max-parallel: 1
+      # Each slug has its own checkout and container-local build and toolchain.
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.device-matrix.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -111,12 +111,13 @@ jobs:
         working-directory: espcontrol-${{ matrix.slug }}
         run: |
           ESPHOME_IMAGE="ghcr.io/esphome/esphome:${ESPHOME_VERSION}"
-          LOCK_FILE="/tmp/espcontrol-esphome-image.lock"
-          if command -v flock >/dev/null 2>&1; then
-            flock "${LOCK_FILE}" ${DOCKER} pull "${ESPHOME_IMAGE}"
-          else
-            ${DOCKER} pull "${ESPHOME_IMAGE}"
-          fi
+          LOCK_FILE="${ESPCONTROL_DOCKER_LOCK_FILE:-/tmp/espcontrol-esphome-image.lock}"
+          (
+            flock 9
+            if ! ${DOCKER} image inspect "${ESPHOME_IMAGE}" >/dev/null 2>&1; then
+              ${DOCKER} pull "${ESPHOME_IMAGE}" || ${DOCKER} pull "${ESPHOME_IMAGE}"
+            fi
+          ) 9>"${LOCK_FILE}"
           echo "ESPHOME_IMAGE=${ESPHOME_IMAGE}" >> "$GITHUB_ENV"
 
       - name: Compile firmware

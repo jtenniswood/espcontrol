@@ -25,7 +25,6 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   ESPCONTROL_NPM_CACHE_MAX_MB: 512
-  ESPCONTROL_DOCKER_BUILD_CACHE_KEEP: 2GB
 
 concurrency:
   group: release-${{ inputs.release_tag }}
@@ -38,7 +37,7 @@ jobs:
       (inputs.nightly && (inputs.validate_only || github.ref == 'refs/heads/main') &&
        inputs.release_tag == format('v0.0.0-nightly.{0}', github.run_id)) ||
       (!inputs.nightly && !startsWith(inputs.release_tag, 'v0.0.0-nightly.'))
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
     steps:
@@ -70,10 +69,11 @@ jobs:
         shell: bash
         run: |
           PYTHON_VENV="${RUNNER_TEMP}/espcontrol-release-python"
+          # Keep installed packages isolated and reuse pip's wheel/download
+          # cache (PIP_CACHE_DIR when configured) between jobs.
           python3 -m venv "${PYTHON_VENV}"
           "${PYTHON_VENV}/bin/python" -m pip install \
             --disable-pip-version-check \
-            --no-cache-dir \
             "PyYAML==6.0.2"
           PYTHON_SITE_PACKAGES="$("${PYTHON_VENV}/bin/python" -c 'import site; print(site.getsitepackages()[0])')"
           echo "PATH=${PYTHON_VENV}/bin:${PATH}" >> "${GITHUB_ENV}"
@@ -87,7 +87,6 @@ jobs:
           PYTHON_VENV="${RUNNER_TEMP}/espcontrol-release-python"
           "${PYTHON_VENV}/bin/python" -m pip install \
             --disable-pip-version-check \
-            --no-cache-dir \
             "esphome==${ESPHOME_VERSION}"
 
       - name: Ensure CMake is available
@@ -106,19 +105,15 @@ jobs:
 
           CMAKE_VENV="${RUNNER_TEMP}/espcontrol-cmake"
           python3 -m venv "${CMAKE_VENV}"
-          "${CMAKE_VENV}/bin/python" -m pip install --disable-pip-version-check --no-cache-dir "cmake==3.31.10"
+          "${CMAKE_VENV}/bin/python" -m pip install --disable-pip-version-check "cmake==3.31.10"
           echo "${CMAKE_VENV}/bin" >> "${GITHUB_PATH}"
           "${CMAKE_VENV}/bin/cmake" --version
 
       - name: Install dependencies
-        run: |
-          NPM_CACHE="${HOME}/.cache/espcontrol-actions/npm"
-          mkdir -p "${NPM_CACHE}"
-          npm ci --prefer-offline --cache "${NPM_CACHE}"
-          bash scripts/prune_actions_cache.sh "${NPM_CACHE}" "${ESPCONTROL_NPM_CACHE_MAX_MB}" --strategy reset
+        run: bash release-validation-tools/scripts/prune_actions_cache.sh --npm-ci
 
       - name: Install browser runtime
-        run: npx playwright install --with-deps chromium
+        run: bash release-validation-tools/scripts/install_actions_chromium.sh
 
       - name: Verify checked-in generated outputs
         run: |
@@ -168,7 +163,7 @@ jobs:
   device-matrix:
     name: Prepare Device Matrix
     needs: preflight
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -190,10 +185,11 @@ jobs:
   build-firmware:
     name: Build ${{ matrix.slug }}
     needs: [preflight, device-matrix]
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     strategy:
       fail-fast: false
-      max-parallel: 2
+      # Each slug has its own checkout and container-local build and toolchain.
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.device-matrix.outputs.matrix) }}
     steps:
       - name: Prepare self-hosted workspace
@@ -238,14 +234,10 @@ jobs:
             exit 1
           fi
 
-      - name: Reclaim runner disk
-        working-directory: espcontrol-${{ matrix.slug }}
-        run: bash scripts/reclaim_actions_disk.sh
-
       - name: Prepare firmware inputs and output directories
         working-directory: espcontrol-${{ matrix.slug }}
         run: |
-          BUILD_OUTPUT_ROOT=$(mktemp -d /tmp/espcontrol-release.XXXXXX)
+          BUILD_OUTPUT_ROOT=$(mktemp -d "${RUNNER_TEMP}/espcontrol-release.XXXXXX")
           NORMAL_BUILD_CACHE="${BUILD_OUTPUT_ROOT}/build-normal"
           RECOVERY_BUILD_CACHE="${BUILD_OUTPUT_ROOT}/build-recovery"
           BUILD_INPUT_DIR=".firmware-builds"
@@ -265,20 +257,13 @@ jobs:
         working-directory: espcontrol-${{ matrix.slug }}
         run: |
           ESPHOME_IMAGE="ghcr.io/esphome/esphome:${ESPHOME_VERSION}"
-          LOCK_FILE="/tmp/espcontrol-esphome-image.lock"
-          if command -v flock >/dev/null 2>&1; then
-            flock "${LOCK_FILE}" ${DOCKER} pull "${ESPHOME_IMAGE}" || {
-              echo "Initial ESPHome image pull failed; pruning stale Docker state and retrying."
-              ${DOCKER} system prune -af --volumes || true
-              flock "${LOCK_FILE}" ${DOCKER} pull "${ESPHOME_IMAGE}"
-            }
-          else
-            ${DOCKER} pull "${ESPHOME_IMAGE}" || {
-              echo "Initial ESPHome image pull failed; pruning stale Docker state and retrying."
-              ${DOCKER} system prune -af --volumes || true
-              ${DOCKER} pull "${ESPHOME_IMAGE}"
-            }
-          fi
+          LOCK_FILE="${ESPCONTROL_DOCKER_LOCK_FILE:-/tmp/espcontrol-esphome-image.lock}"
+          (
+            flock 9
+            if ! ${DOCKER} image inspect "${ESPHOME_IMAGE}" >/dev/null 2>&1; then
+              ${DOCKER} pull "${ESPHOME_IMAGE}" || ${DOCKER} pull "${ESPHOME_IMAGE}"
+            fi
+          ) 9>"${LOCK_FILE}"
           echo "ESPHOME_IMAGE=${ESPHOME_IMAGE}" >> "$GITHUB_ENV"
 
       - name: Compile firmware
@@ -298,12 +283,13 @@ jobs:
               -e HOME=/config \
               -e "IDF_CCACHE_ENABLE=${IDF_CCACHE_ENABLE}" \
               -e PLATFORMIO_CORE_DIR=/config/.esphome/platformio \
+              -e UV_CACHE_DIR=/config/.esphome/uv-cache \
               -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
               "${ESPHOME_IMAGE}" \
               -s firmware_version "${VERSION}" \
               "$@" compile "/config/${BUILD_INPUT_DIR}/${config_file}")
             cleanup_container() {
-              ${DOCKER} rm -f "${container}" >/dev/null 2>&1 || true
+              ${DOCKER} rm -fv "${container}" >/dev/null 2>&1 || true
             }
             trap cleanup_container EXIT
             if ! ${DOCKER} cp "${SOURCE_DIR}/." "${container}:/config"; then
@@ -401,12 +387,11 @@ jobs:
           if [ -n "${BUILD_OUTPUT_ROOT:-}" ]; then
             rm -rf "${BUILD_OUTPUT_ROOT}"
           fi
-          bash scripts/reclaim_actions_disk.sh
 
   assemble-release:
     name: Assemble Verified Distribution
     needs: [preflight, build-firmware]
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
       - name: Prepare self-hosted workspace
         run: |
@@ -526,7 +511,7 @@ jobs:
       contents: write
     name: Publish Verified Draft
     needs: [preflight, assemble-release]
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
       - name: Prepare self-hosted workspace
         run: |

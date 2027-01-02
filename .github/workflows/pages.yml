@@ -39,7 +39,7 @@ jobs:
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
        (github.event.workflow_run.name != 'Nightly Firmware' || github.event.workflow_run.head_branch == 'main'))
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
       - name: Prepare self-hosted workspace
         run: rm -rf "${GITHUB_WORKSPACE}/.esphome" || sudo rm -rf "${GITHUB_WORKSPACE}/.esphome"
@@ -52,11 +52,7 @@ jobs:
           node-version: 26
 
       - name: Install dependencies
-        run: |
-          NPM_CACHE="${HOME}/.cache/espcontrol-actions/npm"
-          mkdir -p "${NPM_CACHE}"
-          npm ci --prefer-offline --cache "${NPM_CACHE}"
-          bash scripts/prune_actions_cache.sh "${NPM_CACHE}" "${ESPCONTROL_NPM_CACHE_MAX_MB}" --strategy reset
+        run: bash scripts/prune_actions_cache.sh --npm-ci
 
       - name: Download verified release web assets
         if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Build Release'
@@ -114,7 +110,7 @@ jobs:
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
        (github.event.workflow_run.name != 'Nightly Firmware' || github.event.workflow_run.head_branch == 'main'))
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     env:
       # These models first shipped after the legacy compatibility gateway.
       NATIVE_ONLY_DEVICE_FIRST_RELEASES: '{"esp32-p4-86-v3":"v2.19.2"}'
@@ -424,7 +420,7 @@ jobs:
   deploy:
     name: Deploy to Pages
     needs: [build-legacy-site, download-firmware]
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
