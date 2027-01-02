@@ -33,7 +33,10 @@ permissions:
 jobs:
   stage:
     name: Verify firmware channel packaging
-    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
+    runs-on: >-
+      ${{ fromJSON(github.event_name == 'pull_request'
+        && '["ubuntu-latest"]'
+        || '["self-hosted", "Linux", "X64", "espcontrol", "runner"]') }}
     steps:
       # Keep full checkouts separate from sparse jobs reusing the workspace root.
       - uses: actions/checkout@v7.0.1
