@@ -149,9 +149,14 @@ async def to_code(config):
         raise cv.Invalid("EspControl reset requires flash preferences; remove preferences.rtc_storage")
     CORE.add_job(_apply_psram_allocator_choice)
     version = Version.parse(__version__)
+    if (version.major, version.minor) >= (2027, 1):
+        from .panel_identity_codegen import use_mutable_app_names
+
+        use_mutable_app_names()
     if (version.major, version.minor) >= (2026, 12):
         cg.add_define("ESPCONTROL_SDK_HA_ACTION_IDS")
-        cg.add_build_flag("-Wl,--wrap=_ZNK7esphome3api9APIServer13get_state_subEj")
+        const_qualifier = "" if (version.major, version.minor) >= (2027, 1) else "K"
+        cg.add_build_flag(f"-Wl,--wrap=_ZN{const_qualifier}7esphome3api9APIServer13get_state_subEj")
     if request_ota_listener := getattr(ota, "request_ota_state_listeners", None):
         request_ota_listener()
     else:
@@ -181,7 +186,10 @@ async def to_code(config):
         from esphome.components import wifi
 
         wifi.request_wifi_scan_results()
-        wifi.request_wifi_scan_results_listener()
+        if (version.major, version.minor) >= (2027, 1):
+            wifi.request_scan_results_listener()
+        else:
+            wifi.request_wifi_scan_results_listener()
     compiled_networks = bool(CORE.config.get("wifi", {}).get("networks", []))
     # Directly configured ESPHome web authentication must protect our native
     # endpoints too, even when the convenience auth add-on was not included.

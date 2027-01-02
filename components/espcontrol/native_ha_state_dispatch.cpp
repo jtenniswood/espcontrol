@@ -23,10 +23,25 @@ extern "C" void __real__ZN7esphome3api13APIConnection32on_home_assistant_state_r
 // own records. EspControl never has to mutate their private storage.
 using NativeServer = esphome::api::APIServer;
 using espcontrol::ha::native_lookup::Subscription;
-static_assert(std::is_same_v<decltype(&NativeServer::get_state_sub),
-                             const Subscription *(NativeServer::*)(size_t) const>,
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+using SubscriptionRecord = Subscription;
+using SubscriptionServer = NativeServer;
+using SubscriptionEnumerator = Subscription *(NativeServer::*)(size_t);
+#define ESPCONTROL_STATE_SUB_SYMBOL _ZN7esphome3api9APIServer13get_state_subEj
+#else
+using SubscriptionRecord = const Subscription;
+using SubscriptionServer = const NativeServer;
+using SubscriptionEnumerator = const Subscription *(NativeServer::*)(size_t) const;
+#define ESPCONTROL_STATE_SUB_SYMBOL _ZNK7esphome3api9APIServer13get_state_subEj
+#endif
+#define ESPCONTROL_LINKER_SYMBOL_(prefix, symbol) prefix##symbol
+#define ESPCONTROL_LINKER_SYMBOL(prefix, symbol) ESPCONTROL_LINKER_SYMBOL_(prefix, symbol)
+#define ESPCONTROL_REAL_STATE_SUB ESPCONTROL_LINKER_SYMBOL(__real_, ESPCONTROL_STATE_SUB_SYMBOL)
+#define ESPCONTROL_WRAP_STATE_SUB ESPCONTROL_LINKER_SYMBOL(__wrap_, ESPCONTROL_STATE_SUB_SYMBOL)
+
+static_assert(std::is_same_v<decltype(&NativeServer::get_state_sub), SubscriptionEnumerator>,
               "Native HA subscription enumerator signature changed");
-extern "C" const Subscription *__real__ZNK7esphome3api9APIServer13get_state_subEj(const NativeServer *, size_t);
+extern "C" SubscriptionRecord *ESPCONTROL_REAL_STATE_SUB(SubscriptionServer *, size_t);
 
 namespace espcontrol::ha::native_lookup {
 RuntimeSubscriptions &runtime_subscriptions() {
@@ -34,7 +49,7 @@ RuntimeSubscriptions &runtime_subscriptions() {
   return entries;
 }
 
-size_t stock_subscription_count(const NativeServer &server) {
+size_t stock_subscription_count(NativeServer &server) {
   // ESPHome only appends subscriptions. Check the former end before
   // counting new entries to keep repeated enumeration constant-time.
   static const NativeServer *previous_server = nullptr;
@@ -43,19 +58,19 @@ size_t stock_subscription_count(const NativeServer &server) {
     previous_server = &server;
     count = 0;
   }
-  while (__real__ZNK7esphome3api9APIServer13get_state_subEj(&server, count) != nullptr)
+  while (ESPCONTROL_REAL_STATE_SUB(&server, count) != nullptr)
     ++count;
   return count;
 }
 }  // namespace espcontrol::ha::native_lookup
 
-extern "C" const Subscription *__wrap__ZNK7esphome3api9APIServer13get_state_subEj(const NativeServer *server, size_t index) {
+extern "C" SubscriptionRecord *ESPCONTROL_WRAP_STATE_SUB(SubscriptionServer *server, size_t index) {
   if (server != esphome::api::global_api_server)
-    return __real__ZNK7esphome3api9APIServer13get_state_subEj(server, index);
-  const size_t stock_count = espcontrol::ha::native_lookup::stock_subscription_count(*server);
+    return ESPCONTROL_REAL_STATE_SUB(server, index);
+  const size_t stock_count = espcontrol::ha::native_lookup::stock_subscription_count(*esphome::api::global_api_server);
   if (index < stock_count)
-    return __real__ZNK7esphome3api9APIServer13get_state_subEj(server, index);
-  const auto &runtime = espcontrol::ha::native_lookup::runtime_subscriptions();
+    return ESPCONTROL_REAL_STATE_SUB(server, index);
+  auto &runtime = espcontrol::ha::native_lookup::runtime_subscriptions();
   const size_t position = index - stock_count;
   return position < runtime.size() ? &runtime[position] : nullptr;
 }

@@ -10,9 +10,18 @@ using esphome::api::APIServer;
 using esphome::api::HomeAssistantStateResponse;
 using Subscription = APIServer::HomeAssistantStateSubscription;
 
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+extern "C" Subscription *__wrap__ZN7esphome3api9APIServer13get_state_subEj(APIServer *, size_t);
+
+extern "C" Subscription *__real__ZN7esphome3api9APIServer13get_state_subEj(APIServer *server, size_t index) {
+  return index < server->subscriptions.size() ? &server->subscriptions[index] : nullptr;
+}
+
+Subscription *APIServer::get_state_sub(size_t index) {
+  return __wrap__ZN7esphome3api9APIServer13get_state_subEj(this, index);
+}
+#else
 extern "C" const Subscription *__wrap__ZNK7esphome3api9APIServer13get_state_subEj(const APIServer *, size_t);
-extern "C" void __wrap__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(
-    APIConnection *, const HomeAssistantStateResponse &);
 
 extern "C" const Subscription *__real__ZNK7esphome3api9APIServer13get_state_subEj(const APIServer *server, size_t index) {
   return index < server->subscriptions.size() ? &server->subscriptions[index] : nullptr;
@@ -21,6 +30,10 @@ extern "C" const Subscription *__real__ZNK7esphome3api9APIServer13get_state_subE
 const Subscription *APIServer::get_state_sub(size_t index) const {
   return __wrap__ZNK7esphome3api9APIServer13get_state_subEj(this, index);
 }
+#endif
+
+extern "C" void __wrap__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(
+    APIConnection *, const HomeAssistantStateResponse &);
 
 extern "C" void __real__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(
     APIConnection *client, const HomeAssistantStateResponse &message) {

@@ -73,7 +73,9 @@ struct APIServer {
   std::vector<HomeAssistantStateSubscription> subscriptions;
   std::vector<std::unique_ptr<APIConnection>> clients;
   const auto &active_clients() const { return clients; }
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2027, 1, 0)
+  HomeAssistantStateSubscription *get_state_sub(size_t index);
+#elif ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
   const HomeAssistantStateSubscription *get_state_sub(size_t index) const;
 #else
   const auto &get_state_subs() const { return subscriptions; }

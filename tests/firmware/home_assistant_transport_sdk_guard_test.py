@@ -58,7 +58,9 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
         ("2026.12.2", "reviewed"),
         ("2026.12.3", "warning"),
         ("2026.12.10", "warning"),
-        ("2027.1.0", "blocked"),
+        ("2027.1.0", "reviewed"),
+        ("2027.1.1", "warning"),
+        ("2027.2.0", "blocked"),
     ):
         major, minor, patch_number = version.split(".")
         sdk = SimpleNamespace(major=int(major), minor=int(minor), patch=int(patch_number), extra="")
@@ -99,13 +101,15 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
                  "-I", str(HERE / "stubs"), "-I", str(COMPONENT),
                  "-fsyntax-only", dispatch], None, "Native HA subscription enumerator signature changed")
 
-    for version, supported in (("2026.12.2", True), ("2026.12.3", True), ("2027.1.0", False)):
+    for version, supported in (("2026.12.2", True), ("2026.12.3", True), ("2027.1.0", True), ("2027.2.0", False)):
         binary = directory / f"panel-identity-{version}"
-        command = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
+        command = [compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
                    "-I", str(directory / version), "-I", str(HERE / "panel_identity_stubs"),
                    "-I", str(COMPONENT), str(HERE / "panel_identity_runtime_test.cpp"),
                    str(COMPONENT / "panel_identity.cpp"), "-o", str(binary)]
         check_build(command, binary, None if supported else "Review panel identity startup adapter")
 
 check_validation(SimpleNamespace(major=2026, minor=12, patch=3, extra="dev"), "blocked")
+check_validation(SimpleNamespace(major=2027, minor=1, patch=0, extra="dev"), "reviewed")
+check_validation(SimpleNamespace(major=2027, minor=2, patch=0, extra="dev"), "blocked")
 print("PASS reviewed SDKs, patch warnings and unsupported month checks")

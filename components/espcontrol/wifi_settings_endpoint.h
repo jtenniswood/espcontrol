@@ -11,11 +11,16 @@
 #include "panel_identity.h"
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/wifi/scan_list.h"
+#include "esphome/core/version.h"
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/components/web_server_idf/web_server_idf.h"
 
 namespace espcontrol {
-class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandler, public esphome::wifi::WiFiScanResultsListener {
+class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandler
+#if ESPHOME_VERSION_CODE < VERSION_CODE(2027, 1, 0)
+                                , public esphome::wifi::WiFiScanResultsListener
+#endif
+{
   using Request = esphome::web_server_idf::AsyncWebServerRequest;
   using Station = esphome::wifi::SavedWifiSettings;
 
@@ -86,7 +91,11 @@ class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandle
     return handler;
   }
 
-  void on_wifi_scan_results(const esphome::wifi::wifi_scan_vector_t<esphome::wifi::WiFiScanResult> &) override {
+  void on_wifi_scan_results(const esphome::wifi::wifi_scan_vector_t<esphome::wifi::WiFiScanResult> &)
+#if ESPHOME_VERSION_CODE < VERSION_CODE(2027, 1, 0)
+      override
+#endif
+  {
     completed_scans_.fetch_add(1);
   }
 
