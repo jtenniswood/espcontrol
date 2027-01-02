@@ -44,7 +44,7 @@ class ReadinessTests(unittest.TestCase):
         if args[0] == "findmnt":
             return '{"filesystems":[{"fstype":"ext4","source":"/dev/loop7[work]","size":21000000000,"maj:min":"7:7"}]}'
         if args[0] == "docker":
-            return "29.0.0"
+            return '["name=rootless"]' if "info" in args else "29.0.0"
         raise AssertionError(args)
 
     def check(self, repository="owner/project", runner="github-runner-project"):
@@ -77,14 +77,32 @@ class ReadinessTests(unittest.TestCase):
         self.env["GITHUB_REPOSITORY"] = "jtenniswood/espcontrol"
         for runner, custom_labels in registrations.items():
             self.env["ACTUAL_RUNNER_NAME"] = runner
+            if "runner02" in runner:
+                self.env["ACTIONS_RUNNER_HOOK_JOB_STARTED"] = str(self.hook)
+                self.env["DOCKER_HOST"] = "unix:///runner-docker/docker.sock"
             for defaults in ("", "self-hosted,Linux,X64,"):
                 with self.subTest(runner=runner, default_labels=bool(defaults)):
                     self.env["RUNNER_LABELS"] = defaults + "espcontrol,runner," + custom_labels
-                    self.check("jtenniswood/espcontrol", runner)
+                    with patch.object(readiness, "RUNNER02_HOOK", self.hook), \
+                         patch.object(readiness, "RUNNER02_WORK_ROOT", self.work.parent):
+                        self.check("jtenniswood/espcontrol", runner)
+
+    def test_runner01_compose_labels_pass(self):
+        self.env.update(GITHUB_REPOSITORY="jtenniswood/espcontrol",
+                        ACTUAL_RUNNER_NAME="espcontrol-runner01-1",
+                        RUNNER_LABELS="espcontrol,runner")
+        self.check("jtenniswood/espcontrol", "espcontrol-runner01-1")
+
+    def test_runner02_wrong_instance_label_refused(self):
+        self.env.update(GITHUB_REPOSITORY="jtenniswood/espcontrol",
+                        ACTUAL_RUNNER_NAME="espcontrol-runner02-a",
+                        RUNNER_LABELS="espcontrol,runner,runner02,espcontrol-runner02-b")
+        with self.assertRaisesRegex(RuntimeError, "Missing required runner labels"):
+            self.check("jtenniswood/espcontrol", "espcontrol-runner02-a")
 
     def test_missing_required_label_refused_even_with_other_labels(self):
         for labels in ("runner,github-runner-project", "project,github-runner-project",
-                       "project,runner,other-instance", ""):
+                       ""):
             with self.subTest(labels=labels):
                 self.env["RUNNER_LABELS"] = "host-group," + labels
                 with self.assertRaisesRegex(RuntimeError, "Missing required runner labels"):
