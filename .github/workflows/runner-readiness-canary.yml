@@ -18,7 +18,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [espcontrol-runner01-1, espcontrol-runner01-2, espcontrol-runner01-3]
+        runner:
+          - espcontrol-runner01-1
+          - espcontrol-runner01-2
+          - espcontrol-runner01-3
+          - espcontrol-runner02-a
+          - espcontrol-runner02-b
     runs-on: [self-hosted, Linux, X64, espcontrol, runner, '${{ matrix.runner }}']
     timeout-minutes: 5
     steps:
