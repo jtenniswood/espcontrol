@@ -14,9 +14,13 @@ import subprocess
 import tempfile
 
 
+class ContractError(RuntimeError):
+    """A failed check with a log-safe message supplied by this script."""
+
+
 def require(condition, message):
     if not condition:
-        raise RuntimeError(message)
+        raise ContractError(message)
 
 
 def command(args):
@@ -62,10 +66,12 @@ def verify(repository, runner):
     hook = Path(env["ACTIONS_RUNNER_HOOK_JOB_COMPLETED"])
     require(hook.is_file() and os.access(hook, os.X_OK), "Cleanup hook must be executable")
     work = Path(env["GITHUB_WORKSPACE"]).resolve(strict=True)
+    checkout = Path(env.get("READINESS_CHECKOUT", work)).resolve(strict=True)
+    require(checkout == work or work in checkout.parents, "Checkout must be inside the workspace")
     temp = Path(env["RUNNER_TEMP"]).resolve(strict=True)
-    require(Path(command(["git", "-C", str(work), "rev-parse", "--show-toplevel"])).resolve() == work,
+    require(Path(command(["git", "-C", str(checkout), "rev-parse", "--show-toplevel"])).resolve() == checkout,
             "Checkout root mismatch")
-    require(command(["git", "-C", str(work), "rev-parse", "HEAD"]) == env["GITHUB_SHA"],
+    require(command(["git", "-C", str(checkout), "rev-parse", "HEAD"]) == env["GITHUB_SHA"],
             "Checkout revision mismatch")
     require(filesystem(work) == filesystem(temp), "Work and temp must share one capped device")
     # Only write small uniquely named files, and remove only those same files.
@@ -90,6 +96,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         verify(args.repository, args.runner)
-    except (RuntimeError, KeyError, ValueError, OSError, subprocess.TimeoutExpired):
+    except ContractError as error:
+        raise SystemExit(f"FAIL: {error}") from None
+    except (KeyError, ValueError, OSError, subprocess.TimeoutExpired):
         # Deliberately avoid arbitrary exception text or environment values.
         raise SystemExit("FAIL: runner readiness contract not satisfied; inspect the nonsecret checks") from None
