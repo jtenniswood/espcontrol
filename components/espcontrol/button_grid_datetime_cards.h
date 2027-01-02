@@ -2,6 +2,7 @@
 
 #include "external_memory_allocator.h"
 #include "calendar_state_events.h"
+#include "calendar_weekday.h"
 #include "timezone_state_events.h"
 #include "page_scene_selection.h"
 
@@ -12,6 +13,7 @@ struct CalendarCardRef {
   lv_obj_t *unit_lbl;
   lv_obj_t *label_lbl;
   bool show_time;
+  bool show_weekday{false};
 };
 
 inline CalendarCardRef *calendar_card_refs() {
@@ -34,6 +36,7 @@ struct CalendarDateState {
   int hour;
   int minute;
   bool use_12h;
+  int weekday{0};
 };
 
 inline CalendarDateState &calendar_date_state() {
@@ -76,14 +79,14 @@ inline void reset_calendar_cards() {
 }
 
 inline void register_calendar_card(lv_obj_t *value_lbl, lv_obj_t *unit_lbl,
-                                   lv_obj_t *label_lbl, bool show_time) {
+                                   lv_obj_t *label_lbl, bool show_time, bool show_weekday = false) {
   compact_calendar_card_refs();
   int &count = calendar_card_count();
   if (count >= MAX_GRID_SLOTS + MAX_SUBPAGE_ITEMS) {
     ESP_LOGW("calendar", "Too many calendar cards; skipping date updates");
     return;
   }
-  calendar_card_refs()[count++] = {value_lbl, unit_lbl, label_lbl, show_time};
+  calendar_card_refs()[count++] = {value_lbl, unit_lbl, label_lbl, show_time, show_weekday};
   CalendarDateState &state = calendar_date_state();
   apply_calendar_card_text(calendar_card_refs()[count - 1], state);
 }
@@ -105,6 +108,7 @@ inline void apply_calendar_card_text(const CalendarCardRef &ref,
   const char *unit_text = "";
   const char *label_text = espcontrol_i18n("Date");
 
+  const int weekday = ref.show_weekday ? state.weekday : 0;
   if (ref.show_time) {
     if (state.time_valid &&
         state.day >= 1 && state.day <= 31 &&
@@ -114,7 +118,7 @@ inline void apply_calendar_card_text(const CalendarCardRef &ref,
       format_clock_time_without_suffix(value_buf, sizeof(value_buf),
                                        state.hour, state.minute, state.use_12h);
       value_text = value_buf;
-      snprintf(label_buf, sizeof(label_buf), "%d %s", state.day, calendar_month_name(state.month));
+      espcontrol::calendar_caption(label_buf, sizeof(label_buf), weekday, state.day, calendar_month_name(state.month));
       label_text = label_buf;
     }
   } else if (state.date_valid &&
@@ -123,6 +127,10 @@ inline void apply_calendar_card_text(const CalendarCardRef &ref,
     snprintf(value_buf, sizeof(value_buf), "%d", state.day);
     value_text = value_buf;
     label_text = calendar_month_name(state.month);
+    if (weekday) {
+      espcontrol::calendar_caption(label_buf, sizeof(label_buf), weekday, 0, label_text);
+      label_text = label_buf;
+    }
   }
   if (ref.value_lbl) lv_label_set_display_text(ref.value_lbl, value_text);
   if (ref.unit_lbl) lv_label_set_display_text(ref.unit_lbl, unit_text);
@@ -143,11 +151,12 @@ inline void refresh_calendar_cards() {
   }
 }
 
-inline void update_calendar_cards(bool valid, int day, int month) {
+inline void update_calendar_cards(bool valid, int day, int month, int weekday = 0) {
   CalendarDateState &state = calendar_date_state();
   state.date_valid = valid && day >= 1 && day <= 31 && month >= 1 && month <= 12;
   state.day = state.date_valid ? day : 0;
   state.month = state.date_valid ? month : 0;
+  state.weekday = state.date_valid ? weekday : 0;
   if (!state.date_valid && !state.time_valid) {
     state.hour = 0;
     state.minute = 0;
@@ -155,7 +164,7 @@ inline void update_calendar_cards(bool valid, int day, int month) {
   }
 
   const auto events = espcontrol::calendar_state_events();
-  if (events.date) events.date(events.owner, valid, day, month);
+  if (events.date) events.date(events.owner, valid, day, month, state.weekday);
   if (!espcontrol::pooled_application_selected()) refresh_calendar_cards();
 }
 
@@ -171,6 +180,7 @@ inline void update_calendar_cards_time(bool valid, int day, int month,
   state.minute = state.time_valid ? minute : 0;
   state.use_12h = state.time_valid ? use_12h : false;
   if (state.time_valid) {
+    if (state.day != day || state.month != month) state.weekday = 0;
     state.date_valid = true;
     state.day = day;
     state.month = month;
@@ -230,7 +240,7 @@ inline bool update_calendar_cards_from_date_text(const std::string &value) {
   int month = 0;
   bool valid = parse_calendar_date_text(value, day, month) ||
                parse_calendar_date_text_dmy(value, day, month);
-  if (valid) update_calendar_cards(true, day, month);
+  if (valid) update_calendar_cards(true, day, month, espcontrol::calendar_weekday(value, day, month));
   return valid;
 }
 

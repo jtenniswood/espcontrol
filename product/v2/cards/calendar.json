@@ -12,6 +12,7 @@
       "storageField": "type",
       "omitDefault": false
     },
+    { "name": "weekday", "label": "Weekday", "kind": "flag", "omitDefault": true },
     { "name": "large_numbers", "label": "Large Clock", "kind": "flag", "omitDefault": true }
   ],
   "normalization": {
@@ -27,7 +28,7 @@
       "options": { "policy": "hook", "hook": "normalize_date_time_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["large_numbers"],
+    "canonicalOptionOrder": ["large_numbers", "weekday"],
     "optionHook": "normalize_date_time_options"
   },
   "default": {

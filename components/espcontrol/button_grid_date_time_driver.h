@@ -38,7 +38,7 @@ inline bool date_time_driver_setup_visual(
     lv_label_set_display_text(slot.text_lbl, espcontrol_i18n("Date"));
     register_calendar_card(
       slot.sensor_lbl, slot.unit_lbl, slot.text_lbl,
-      calendar_card_shows_time(config));
+      calendar_card_shows_time(config), cfg_option_token_present(config.options, "weekday"));
   } else if (context.runtime.type == card_runtime::CardTypeId::TIMEZONE) {
     const std::string label = config.label.empty()
       ? timezone_city_label(config.entity)

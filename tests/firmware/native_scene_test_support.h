@@ -110,6 +110,7 @@ struct CalendarBase {
   bool time_valid;
   int hour, minute;
   bool use_12h;
+  int weekday;
 } calendar_base{};
 CalendarBase& calendar_date_state() { return calendar_base; }
 size_t calendar_count = 0;

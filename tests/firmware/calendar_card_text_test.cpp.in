@@ -39,6 +39,10 @@ namespace legacy_calendar_text {
 // @legacy-calendar-text
 }
 int main() {
+  PageCalendarState friday{true, 1, 1, true, 9, 0, false, 6};
+  assert(std::strcmp(format_calendar_card(friday, true, nullptr, true).label, "Fri 1 January") == 0);
+  assert(std::strcmp(format_calendar_card(friday, false, nullptr, true).label, "Fri January") == 0);
+  assert(std::strcmp(format_calendar_card(friday, true).label, "1 January") == 0);
   for (const auto* language : {"en", "de", "fr", "ru", "pt-br", "he", "tr", "uk", "cs"}) {
     set_espcontrol_language(language);
     uint32_t random = 12345678;
@@ -46,16 +50,17 @@ int main() {
       random = random * 1664525u + 1013904223u;
       PageCalendarState state{bool(random & 1), int((random >> 24) % 35), int((random >> 16) % 15),
                               bool(random & 2), int((random >> 8) % 27),  int((random >> 3) % 65),
-                              bool(random & 4)};
+                              bool(random & 4), int(random % 8)};
       for (bool time : {false, true}) {
+        const bool weekday = random & 16;
         lv_obj_t value, unit, label;
-        legacy_calendar_text::CalendarCardRef ref{&value, &unit, &label, time};
+        legacy_calendar_text::CalendarCardRef ref{&value, &unit, &label, time, weekday};
         legacy_calendar_text::CalendarDateState old{state.date_valid, state.day,  state.month,
                                                     state.time_valid, state.hour, state.minute,
-                                                    state.use_12h};
+                                                    state.use_12h, state.weekday};
         legacy_calendar_text::apply_calendar_card_text(ref, old);
         const auto before = allocations;
-        const auto result = format_calendar_card(state, time, espcontrol_i18n);
+        const auto result = format_calendar_card(state, time, espcontrol_i18n, weekday);
         assert(allocations == before && value.text == result.value && unit.text.empty());
         assert(label.text == (result.static_label ? result.static_label : result.label));
       }

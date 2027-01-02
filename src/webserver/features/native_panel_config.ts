@@ -54,6 +54,7 @@ export type NativePanelConfigCollection = "buttons" | "subpages" | "settings";
 
 interface Capabilities {
   icons?: { custom?: unknown };
+  calendar?: { weekday?: unknown };
   card_colors?: { rules_version?: unknown; extended_rules?: unknown; action_rules?: unknown };
   configuration?: {
     read?: unknown;
@@ -112,6 +113,7 @@ export class NativePanelConfigClient {
   private maxRecordBodyBytes_: number | null = null;
   private customIcons_: readonly string[] = [];
   private sensorColorRules_ = false;
+  private calendarWeekday_ = false;
   private actionColorRules_ = false;
   private extendedSensorColorRules_ = false;
   private documentVersion_ = PANEL_CONFIG_DOCUMENT_VERSION;
@@ -131,6 +133,7 @@ export class NativePanelConfigClient {
   // built-in icons. Empty on official prebuilt and older firmware.
   customIcons(): readonly string[] { return this.customIcons_; }
   supportsSensorColorRules(): boolean { return this.sensorColorRules_; }
+  supportsCalendarWeekday(): boolean { return this.calendarWeekday_; }
   supportsActionColorRules(): boolean { return this.actionColorRules_; }
   supportsExtendedSensorColorRules(): boolean { return this.extendedSensorColorRules_; }
   lastDocument(): PanelConfigDocument | null { return this.lastDocument_; }
@@ -171,6 +174,7 @@ export class NativePanelConfigClient {
         this.confirmedUnsupported_ = false;
         if (!response.ok) return false;
         const capabilities = await response.json();
+        this.calendarWeekday_ = (capabilities as Capabilities | null)?.calendar?.weekday === true;
         const colors = (capabilities as Capabilities | null)?.card_colors;
         this.sensorColorRules_ = colors?.rules_version === 1;
         this.extendedSensorColorRules_ = this.sensorColorRules_ && colors?.extended_rules === true;

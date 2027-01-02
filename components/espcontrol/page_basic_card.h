@@ -110,7 +110,7 @@ struct BasicCardDefinition {
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
     cleaning::Options cleaning;
-    bool calendar_time;
+    struct { bool time, weekday; } calendar;
     ClockCardOptions clock;
     AlarmCardOptions alarm;
     BasicImageOptions image;

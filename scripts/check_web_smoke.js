@@ -758,6 +758,23 @@ const timezoneDateTimePreview = hooks.buttonTypePreviewForMockNow("calendar", {
 assert(previewSensorValue(timezoneDateTimePreview).startsWith("23:00"), "date/time preview formats its time in the panel timezone");
 assert(timezoneDateTimePreview.labelHtml.includes("31 December"), "date/time preview formats its date in the panel timezone");
 
+for (const precision of ["", "datetime"]) {
+  const card = { type: "calendar", precision, options: "weekday,large_numbers" };
+  const saved = hooks.parseButtonConfig(hooks.serializeButtonConfig(card));
+  assert.strictEqual(saved.options, "large_numbers,weekday");
+  const preview = hooks.buttonTypePreviewForMockNow("calendar", saved, {
+    timezone: "Pacific/Honolulu", language: "en", clockFormat: "24h",
+  });
+  assert(preview.labelHtml.includes(precision ? "Wed 31 December" : "Wed December"),
+    "weekday follows the panel date across midnight");
+  if (!precision) assert.strictEqual(previewSensorValue(preview), "31");
+}
+assert(!timezoneDateTimePreview.labelHtml.includes("Wed"), "weekday is off by default");
+for (const type of ["clock", "timezone"]) {
+  const saved = hooks.parseButtonConfig(hooks.serializeButtonConfig({ type, options: "weekday" }));
+  assert(!saved.options.includes("weekday"), "time-only modes drop weekday");
+}
+
 const wideDateTimePreview = hooks.buttonTypePreviewFor("calendar", {
   type: "calendar",
   precision: "datetime",

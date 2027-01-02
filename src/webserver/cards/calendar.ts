@@ -5,6 +5,7 @@ import {
     cardContractHidden,
     cardContractPickerKey,
 } from "../generated/card_contract";
+import { configOptionEnabled, setConfigOption } from "../model/config_primitives";
 import type { CardRegistry } from "../application/card_registry";
 import type { ConfigDateTimeOptionsFeature } from "../application/config_date_time_options";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
@@ -40,6 +41,15 @@ export function registerCalendarCardTypes(
             if (!button.entity) button.entity = "sensor.date";
             if (button.precision !== "datetime") button.precision = "";
             helpers.renderCardModeSelector(panel, button, helpers, metadata);
+            if (helpers.supportsCalendarWeekday()) {
+                const toggle = helpers.toggleRow("Weekday", helpers.idPrefix + "calendar-weekday",
+                    configOptionEnabled(button.options, "weekday"));
+                panel.appendChild(toggle.row);
+                toggle.input.addEventListener("change", () => {
+                    button.options = setConfigOption(button.options, "weekday", toggle.input.checked);
+                    helpers.saveField("options", button.options);
+                });
+            }
             helpers.renderCardLargeNumbersToggle(panel, button, helpers, metadata);
         },
         renderPreview: function (button?: any, helpers?: any) {
@@ -49,9 +59,11 @@ export function registerCalendarCardTypes(
             const buttonClass = hideLabel
                 ? (isDateTime ? "sp-clock-wide-large" : "sp-date-time-wide-large")
                 : undefined;
-            const date = isDateTime
+            const showWeekday = configOptionEnabled(button.options, "weekday");
+            const date = isDateTime || showWeekday
                 ? dateTimeCardDateParts()
-                : { day: String(current.getUTCDate()), month: monthNameForIndex(current.getUTCMonth()) };
+                : { weekday: "", day: String(current.getUTCDate()), month: monthNameForIndex(current.getUTCMonth()) };
+            const prefix = showWeekday && date.weekday ? date.weekday + " " : "";
             const day = date.day;
             const month = date.month;
             if (isDateTime) {
@@ -59,13 +71,13 @@ export function registerCalendarCardTypes(
                 return {
                     buttonClass,
                     iconHtml: cardSensorPreviewHtml(button, helpers, time.value, time.unit),
-                    labelHtml: hideLabel ? "" : cardBadgeLabelHtml(helpers, day + " " + month, metadata.preview.dateBadge),
+                    labelHtml: hideLabel ? "" : cardBadgeLabelHtml(helpers, prefix + day + " " + month, metadata.preview.dateBadge),
                 };
             }
             return {
                 buttonClass,
                 iconHtml: cardSensorPreviewHtml(button, helpers, day, null),
-                labelHtml: hideLabel ? "" : cardBadgeLabelHtml(helpers, month, metadata.preview.dateBadge),
+                labelHtml: hideLabel ? "" : cardBadgeLabelHtml(helpers, prefix + month, metadata.preview.dateBadge),
             };
         },
     });

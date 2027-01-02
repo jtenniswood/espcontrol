@@ -22,6 +22,7 @@ int main() {
                       std::strstr(capabilities.data(), "\"max_record_body_bytes\":4096") != nullptr &&
                       std::strstr(capabilities.data(), "\"max_durable_document_bytes\":0") != nullptr &&
                       std::strstr(capabilities.data(), "\"clock_bar\":{\"version\":1,\"date\":true,\"date_parts\":true,\"date_weekday\":true}") != nullptr &&
+                      std::strstr(capabilities.data(), "\"calendar\":{\"weekday\":true}") != nullptr &&
                       std::strstr(capabilities.data(), "\"screensaver_pin\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"identity\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"reset\":{\"modes\":[\"customization\",\"factory\"]") != nullptr &&

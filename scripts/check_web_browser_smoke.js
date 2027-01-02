@@ -421,6 +421,7 @@ async function installRoutes(context, slug, options = {}) {
         contentType: "application/json",
         body: JSON.stringify({
           api: { version: 1 },
+          calendar: options.calendarWeekday ? { weekday: true } : undefined,
           card_colors: { rules_version: 1, extended_rules: options.extendedSensorColours || undefined,
             action_rules: options.actionColours || undefined },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
@@ -11202,6 +11203,44 @@ async function assertClockBarBackupDiscovery(browser) {
   }
 }
 
+async function assertCalendarWeekday(browser, testCase) {
+  for (const calendarWeekday of [false, true]) {
+    const nativeState = nativeConfigState(testCase.slug);
+    nativeState.document.buttons[1] = "sensor.date;;Auto;Auto;;;calendar;datetime";
+    const context = await browser.newContext({ viewport: testCase.viewport, timezoneId: "UTC" });
+    try {
+      await installRoutes(context, testCase.slug, { nativeState, calendarWeekday });
+      const page = await context.newPage();
+      await page.clock.install({ time: new Date("2026-12-18T12:00:00Z") });
+      await installFakeEventSource(page);
+      await page.goto("http://espcontrol.test/" + testCase.slug + "?events=1");
+      await page.waitForFunction(() => window.__eventSources?.length > 0);
+      await seedNativeDocument(page, nativeState);
+      const card = page.locator('.sp-main [data-slot="1"]');
+      await card.click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.waitForSelector(".sp-settings-overlay.sp-visible");
+      const toggle = page.locator('[id$="calendar-weekday"]');
+      if (!calendarWeekday) {
+        assert.equal(await toggle.count(), 0, "older panels hide the weekday option");
+        continue;
+      }
+      assert.equal(await toggle.isChecked(), false);
+      await page.locator(".sp-disclosure").filter({ has: toggle }).locator("> .sp-disclosure-button").click();
+      await page.locator('[id$="calendar-weekday"] + .sp-toggle-track').click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes("weekday"),
+        "the Date & Time card saves the weekday flag");
+      await page.reload();
+      await page.waitForFunction(() => window.__eventSources?.length > 0);
+      await seedNativeDocument(page, nativeState);
+      await card.getByText("Fri 18 December").waitFor();
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function assertClockBarDate(browser, testCase, dateWeekdaySupported) {
   const clockBar = { layout: { version: 1, items: [] }, posts: [], preview: null, dateSupported: true, datePartsSupported: true, dateWeekdaySupported };
   const nativeState = nativeConfigState(testCase.slug);
@@ -11984,6 +12023,7 @@ async function assertEditableClockBar(browser, testCase) {
       console.log(`Drag selection and context colour checks passed for ${ACTIVE_CASES.length} layouts, native and legacy saves.`);
       return;
     }
+    if (process.env.ESPCONTROL_CALENDAR_ONLY === "1") return await assertCalendarWeekday(browser, ACTIVE_CASES[0]);
     if (process.env.ESPCONTROL_CLOCK_BAR_ONLY === "1") {
       await assertClockBarDate(browser, ACTIVE_CASES[0], true);
       await assertClockBarDate(browser, ACTIVE_CASES[0], false);
@@ -12166,6 +12206,7 @@ async function assertEditableClockBar(browser, testCase) {
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
     await assertClockBarSelectionDiscovery(browser);
     await assertClockBarBackupDiscovery(browser);
+    await assertCalendarWeekday(browser, ACTIVE_CASES[0]);
     await assertEditableClockBar(browser, ACTIVE_CASES[0]);
     await assertCardCurveSettings(browser, ACTIVE_CASES[0]);
     for (const testCase of ACTIVE_CASES) {

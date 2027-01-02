@@ -78,6 +78,10 @@ export class NativePanelConfigController {
     return this.client_?.supportsSensorColorRules() ?? false;
   }
 
+  supportsCalendarWeekday(): boolean {
+    return this.client_?.supportsCalendarWeekday() ?? false;
+  }
+
   supportsActionColorRules(): boolean {
     return this.client_?.supportsActionColorRules() ?? false;
   }

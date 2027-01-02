@@ -106,18 +106,21 @@ export function createConfigDateTimeOptionsFeature(dependencies: ConfigDateTimeO
         try {
             const options: any = {
                 timeZone: dependencies.timezoneId(dependencies.effectiveTimezoneOption(dependencies.state.timezone || "UTC")),
+                weekday: "short",
                 day: "numeric",
                 month: "numeric",
             };
             const parts = new Intl.DateTimeFormat("en-US", options).formatToParts(dependencies.now());
+            let weekday = "";
             let day = "";
             let month = "";
             for (const part of parts) {
-                if (part.type === "day") day = part.value;
+                if (part.type === "weekday") weekday = part.value;
+                else if (part.type === "day") day = part.value;
                 else if (part.type === "month") month = part.value;
             }
             if (!day || !month) return { day: "--", month: "Date" };
-            return { day, month: dependencies.monthNameForIndex(Number(month) - 1) };
+            return { weekday, day, month: dependencies.monthNameForIndex(Number(month) - 1) };
         }
         catch (_error) {
             return { day: "--", month: "Date" };

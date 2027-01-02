@@ -1334,6 +1334,10 @@ inline std::string date_time_card_options_normalized(const std::string &options,
       large_numbers_explicitly_disabled(options)) {
     append_large_numbers_option(out, options);
   }
+  if (p.type == "calendar" && cfg_option_token_present(options, "weekday")) {
+    if (!out.empty()) out += ",";
+    out += "weekday";
+  }
   if (p.type == "clock" && cfg_option_token_present(options, "center_clock")) {
     if (!out.empty()) out += ",";
     out += "center_clock";
